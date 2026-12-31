@@ -13,6 +13,7 @@
 #include <cstdio>
 
 #include "MappedInputManager.h"
+#include "PocketInk.h"
 #include "activities/RenderLock.h"
 #include "components/UITheme.h"
 
@@ -159,7 +160,7 @@ void AboutActivity::onEnter() {
     rowValues_[ITEM_UID] = "Error.";
   }
 #endif
-  rowValues_[ITEM_FIRMWARE] = CROSSPOINT_VERSION;
+  rowValues_[ITEM_FIRMWARE] = POCKETINK_NAME " " CROSSPOINT_VERSION;
   snprintf(buf, sizeof(buf), "%s rev %u", ESP.getChipModel(), static_cast<unsigned>(ESP.getChipRevision()));
   rowValues_[ITEM_CHIP] = buf;
   snprintf(buf, sizeof(buf), "%u MB", static_cast<unsigned>(ESP.getFlashChipSize() / (1024u * 1024u)));

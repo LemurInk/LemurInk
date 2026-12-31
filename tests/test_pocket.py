@@ -1,0 +1,70 @@
+from pathlib import Path
+import json
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+import firmware as fw
+import pocket
+import usb
+
+
+class PocketTests(unittest.TestCase):
+    def test_profiles(self):
+        ini = Path("platformio.ini").read_text()
+        sim = Path("simulator/macos.ini").read_text()
+        self.assertEqual(len(set(d["sim"] for d in pocket.DEVICES.values())), 6)
+        for d in pocket.DEVICES.values():
+            self.assertIn("[env:" + d["env"] + "]", ini)
+            self.assertIn("[env:" + d["sim"] + "]", sim)
+            self.assertEqual("Touch" in d["capabilities"], d["chip"] == "ESP32-S3")
+
+    def test_channels(self):
+        self.assertEqual(pocket.CATALOG["channels"][0], "stable")
+        for version in ("v1.1", "v01.1.1", "v1.0.0-dev", "v1.0.0-beta.0", "v1.2.3/../"):
+            self.assertIsNone(fw.TAG.fullmatch(version))
+        for channel in ("beta", "nightly"):
+            self.assertEqual(fw.TAG.fullmatch("v1.0.0-" + channel + ".1")[2], channel)
+        with tempfile.TemporaryDirectory() as work:
+            fw.index(Path(work))
+            self.assertEqual(json.loads((Path(work) / "catalog.json").read_text()), [])
+            self.assertFalse(json.loads((Path(work) / "ota.json").read_text())["enabled"])
+
+    def test_protected(self):
+        rom = Mock(CHIP_NAME="ESP32-S3", secure_download_mode=False)
+        rom.get_secure_boot_enabled.return_value = rom.get_flash_encryption_enabled.return_value = False
+        for flags, cnt, chip in [(1, 0, 9), (4, 0, 9), (0, 1, 9), (0, 0, 5)]:
+            rom.get_security_info.return_value = dict(flags=flags, flash_crypt_cnt=cnt, chip_id=chip)
+            with self.assertRaises(ValueError):
+                usb.check_security(rom, pocket.DEVICES["eego"])
+
+    def test_no_port(self):
+        with patch("usb.list_ports.comports", return_value=[]), patch("usb.esptool.detect_chip") as detect:
+            with self.assertRaises(ValueError):
+                usb.main("flash-eego")
+            detect.assert_not_called()
+
+    @unittest.skipUnless(Path(".pio/build/eego_a4/firmware.bin").exists(), "Build A4 for image integration")
+    def test_real_image(self):
+        d = pocket.DEVICES["eego"]
+        data, m = fw.inspect(d, d["env"])
+        with self.assertRaisesRegex(ValueError, "Wrong board"):
+            fw.checked_app(data + b"CROSSPOINT-BOARD-V1:x4pro;", d["chip"], "x4pro")
+        for wrong in ("metalio", "x4"):
+            with self.assertRaises(ValueError):
+                fw.verify_image(data, pocket.DEVICES[wrong], m["version"])
+        with self.assertRaises(ValueError):
+            fw.verify_image(data[:-1], d, m["version"])
+        with self.assertRaises(ValueError):
+            usb.compatible(data, m)
+
+    def test_bad_selector(self):
+        layout = dict(offset=fw.APP, capacity=fw.LIMIT, table=fw.TABLE, selector="", boot="")
+        with self.assertRaises(ValueError):
+            fw.check_layout(layout)
+        layout.update(selector=fw.SELECTOR)
+        with self.assertRaises(ValueError):
+            fw.check_layout(layout)
+
+    def test_eligibility(self):
+        self.assertFalse(fw.approved(dict(hardware=True, build=True, simulated=False)))

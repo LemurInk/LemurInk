@@ -1,0 +1,48 @@
+name: Deploy PocketInk
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency: pocketink-pages
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/toolchain
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          root=website/public/firmware
+          mkdir -p "$root"
+          gh release list --exclude-drafts --limit 20 --json tagName --jq '.[].tagName' |
+          while read -r tag; do
+            [[ "$tag" == v* ]] || continue
+            gh release download "$tag" --pattern 'pocketink-*' --pattern 'LICENSE-*.txt' --dir "$root/$tag"
+            mv "$root/$tag"/pocketink-* "$root/"
+          done
+          python scripts/firmware.py index "$root"
+          npm install -g pnpm@12.31.0
+          cd website
+          pnpm install --frozen-lockfile
+          pnpm build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
