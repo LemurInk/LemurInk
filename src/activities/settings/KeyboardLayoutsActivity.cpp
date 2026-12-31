@@ -56,13 +56,15 @@ void KeyboardLayoutsActivity::activateIndex(const int index) {
 }
 
 void KeyboardLayoutsActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? safeAreaContentMargin(renderer)
+                                                                                 : fullWidthContentMargin());
 
   for (int i = 0; i < keyboard_layouts::COUNT; ++i) {
     const uint8_t row = static_cast<uint8_t>(i);
     GUI.setCheckboxRow(rowItems[i], (workingMask & keyboard_layouts::bitAt(row)) != 0);
     if (isLocked(row)) {
       rowItems[i].toggle = false;
+      rowItems[i].valueIcon = nullptr;
       rowItems[i].value = tr(STR_DEFAULT_VALUE);
     }
   }

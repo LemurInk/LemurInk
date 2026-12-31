@@ -25,18 +25,20 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
+#include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
+#include "components/icons/book.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 
 namespace {
-constexpr int ACTION_HEIGHT = 100;
+using Atelier::ACTION_HEIGHT;
+constexpr int MORE_COVER_HEIGHT = 102;
 
 Rect actionArea(const GfxRenderer& renderer, int count, int index) {
   const auto safe = UITheme::getContentArea(renderer);
-  // Leave one column after Continue when the translated labels have room.
-  const int width = count == 2 ? safe.width / 2 : std::min(safe.width / 3, std::max(132, safe.width / 4));
-  const int x = index == 0 ? safe.x : safe.x + safe.width - (count - index) * width;
+  const int width = safe.width / count;
+  const int x = safe.x + index * width;
   return Rect{x, safe.y + safe.height - ACTION_HEIGHT, width, ACTION_HEIGHT};
 }
 }  // namespace
@@ -315,7 +317,7 @@ void HomeActivity::onEnter() {
              (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
     auto& book = recentBooks.front();
     if (book.title.empty()) book.title = FsHelpers::getFileNameWithoutExtension(book.path);
-    progress = savedBookProgress(book.path);
+    progress = savedBookProgress(book.path, true);
   }
 
   const auto base = static_cast<int>(recentBooks.size());
@@ -455,7 +457,7 @@ void HomeActivity::loop() {
     const bool tap = mappedInput.wasScreenTapped(x, y);
     if (mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, 700) ||
         (more && mappedInput.wasReleased(MappedInputManager::Button::Back)) ||
-        (!more && tap && x >= a.x + a.width - 105 && x < a.x + a.width && y >= a.y && y < a.y + 56)) {
+        (!more && tap && x >= a.x + a.width - 135 && x < a.x + a.width && y >= a.y && y < a.y + 56)) {
       RenderLock lock(*this);
       more = !more;
       selectorIndex = more ? hasContinueReading : 0;
@@ -470,9 +472,7 @@ void HomeActivity::loop() {
         const auto first = actionArea(renderer, menuCount, 0);
         const auto last = actionArea(renderer, menuCount, menuCount - 1);
         if (x >= first.x && x < last.x + last.width && y >= first.y && y < first.y + first.height) {
-          // Split the space between Continue and Library at the midpoint.
-          selectorIndex = x >= last.x ? menuCount - 1 : 0;
-          if (hasContinueReading && x < last.x && x >= (first.x + last.x) / 2) selectorIndex = 1;
+          selectorIndex = (x - first.x) / first.width;
           haptic_feedback::touchAction();
           activateSelection();
           return;
@@ -545,9 +545,10 @@ void HomeActivity::loop() {
   const int recentCount = std::min(static_cast<int>(recentBooks.size()), coverColumnCount);
   const int coverColumnWidth = (content.width - 2 * metrics.contentSidePadding) / coverColumnCount;
   int touchedBook = -1;
-  const auto coverTouch = mappedInput.colTouch(touchedBook, content.x + metrics.contentSidePadding, coverColumnWidth,
-                                               recentCount, metrics.homeTopPadding,
-                                               metrics.homeTopPadding + metrics.homeCoverTileHeight, coverColumnWidth);
+  const auto coverTouch = mappedInput.colTouch(
+      touchedBook, content.x + metrics.contentSidePadding, coverColumnWidth, recentCount,
+      more ? metrics.homeTopPadding + metrics.homeCoverTileHeight - MORE_COVER_HEIGHT - 6 : metrics.homeTopPadding,
+      metrics.homeTopPadding + metrics.homeCoverTileHeight, coverColumnWidth);
   if (coverTouch != MappedInputManager::RowTouch::None) {
     // No touch-down highlight: repainting it cost a full panel refresh before
     // the tap's own. The tap selects and activates in one refresh.
@@ -653,25 +654,54 @@ void HomeActivity::render(RenderLock&&) {
   }
 #endif
 
-  // Band spans topPadding..homeTopPadding: the cover tile starts at the fixed
-  // homeTopPadding, so the height must shrink by topPadding or the band (and a
-  // centered title, e.g. RoundedRaff's book title) sinks into the tile.
-  // Home is the stack root: no back button in its header.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding},
-                 metrics.homeContinueReadingInMenu && !recentBooks.empty() ? recentBooks[0].title.c_str() : nullptr,
-                 nullptr, false);
+  if (more && SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    constexpr int height = MORE_COVER_HEIGHT;
+    if (!recentsLoaded && hasContinueReading) {
+      loadRecentCovers(Atelier::homeCoverHeight(renderer));
+      renderer.clearScreen();
+    }
+    const auto area = Atelier::content(renderer, true);
+    Atelier::sectionHeader(renderer, area, tr(STR_TOOL_MORE), area.width, true);
+    if (!recentBooks.empty()) {
+      const auto& book = recentBooks.front();
+      const int y = metrics.homeTopPadding + metrics.homeCoverTileHeight - height - 6;
+      if (selectorIndex == 0) renderer.drawRoundedRect(area.x, y - 4, area.width, height + 8, 2, 12, true);
+      Atelier::cover(renderer, Rect{area.x + 8, y, 76, height},
+                     book.coverBmpPath.empty()
+                         ? ""
+                         : UITheme::getCoverThumbPath(book.coverBmpPath, Atelier::homeCoverHeight(renderer)),
+                     book.title.c_str());
+      renderer.drawText(
+          UI_12_FONT_ID, area.x + 102, y + 12,
+          renderer.truncatedText(UI_12_FONT_ID, book.title.c_str(), area.width - 112, EpdFontFamily::BOLD).c_str(),
+          true, EpdFontFamily::BOLD);
+      renderer.drawText(
+          UI_10_FONT_ID, area.x + 102, y + 56,
+          renderer.truncatedText(UI_10_FONT_ID, book.author.c_str(), area.width - 112, EpdFontFamily::ITALIC).c_str(),
+          true, EpdFontFamily::ITALIC);
+    }
+  } else {
+    // Band spans topPadding..homeTopPadding: the cover tile starts at the fixed
+    // homeTopPadding, so the height must shrink by topPadding or the band (and a
+    // centered title, e.g. RoundedRaff's book title) sinks into the tile.
+    // Home is the stack root: no back button in its header.
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding},
+                   metrics.homeContinueReadingInMenu && !recentBooks.empty() ? recentBooks[0].title.c_str() : nullptr,
+                   nullptr, false);
 
-  // Record the tile rect so storeCoverBuffer (called from the theme) knows
-  // which sub-region of the framebuffer to snapshot. ~16 KB in Portrait
-  // instead of the 48 KB full framebuffer the previous bind captured.
-  coverRectX = content.x;
-  coverRectY = metrics.homeTopPadding;
-  coverRectW = content.width;
-  coverRectH = metrics.homeCoverTileHeight;
+    // Record the tile rect so storeCoverBuffer (called from the theme) knows
+    // which sub-region of the framebuffer to snapshot. ~16 KB in Portrait
+    // instead of the 48 KB full framebuffer the previous bind captured.
+    coverRectX = content.x;
+    coverRectY = metrics.homeTopPadding;
+    coverRectW = content.width;
+    coverRectH = metrics.homeCoverTileHeight;
 
-  GUI.drawRecentBookCover(renderer, Rect{content.x, metrics.homeTopPadding, content.width, metrics.homeCoverTileHeight},
-                          recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
-                          std::bind(&HomeActivity::storeCoverBuffer, this), progress.percent);
+    GUI.drawRecentBookCover(renderer,
+                            Rect{content.x, metrics.homeTopPadding, content.width, metrics.homeCoverTileHeight},
+                            recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
+                            std::bind(&HomeActivity::storeCoverBuffer, this), progress.percent);
+  }
 
   // Build menu items dynamically
   std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
@@ -716,61 +746,75 @@ void HomeActivity::render(RenderLock&&) {
 bool HomeActivity::primary() const { return SETTINGS.uiTheme == CrossPointSettings::LYRA && !more; }
 
 void HomeActivity::drawPrimary() {
+  HeaderBackTapTarget::clear();
   const auto a = Atelier::content(renderer);
   const int bottom = a.y + a.height - ACTION_HEIGHT;
-  const int artHeight = std::min(a.width * 4 / 5, (bottom - a.y) * 2 / 3);
-  const int artWidth = std::min(a.width * 55 / 100, artHeight * 7 / 10);
+  const int artHeight = Atelier::homeCoverHeight(renderer);
+  const int artWidth = std::min(a.width * 56 / 100, artHeight * 3 / 4);
   if (!recentsLoaded && hasContinueReading) {
     loadRecentCovers(artHeight);
     renderer.clearScreen();
   }
   Atelier::status(renderer);
   const int right = a.x + a.width;
-  const auto moreLabel = renderer.truncatedText(UI_10_FONT_ID, tr(STR_TOOL_MORE), 100);
-  renderer.drawText(UI_10_FONT_ID, right - renderer.getTextWidth(UI_10_FONT_ID, moreLabel.c_str()), a.y + 14,
-                    moreLabel.c_str());
+  Atelier::wordmark(renderer, a.x, a.y + 32, 148);
+  const auto moreLabel = renderer.truncatedText(UI_10_FONT_ID, tr(STR_TOOL_MORE), 96, EpdFontFamily::BOLD);
+  renderer.drawText(UI_10_FONT_ID,
+                    right - 36 - renderer.getTextWidth(UI_10_FONT_ID, moreLabel.c_str(), EpdFontFamily::BOLD), a.y + 16,
+                    moreLabel.c_str(), true, EpdFontFamily::BOLD);
+  for (int i = 0; i < 3; ++i) renderer.fillRoundedRect(right - 24 + i * 9, a.y + 30, 5, 5, 2, Color::Black);
+  renderer.drawLine(a.x, bottom, right - 1, bottom);
   if (hasContinueReading) {
     const auto& book = recentBooks.front();
-    const int y = a.y + 24;
-    Atelier::cover(renderer, Rect{a.x, y, artWidth, artHeight},
-                   book.coverBmpPath.empty() ? "" : UITheme::getCoverThumbPath(book.coverBmpPath, artHeight));
-    const int bar = a.x + artWidth + 20;
-    const int text = bar + 18;
+    const int y = a.y + 74;
+    const int meta = y + artHeight + 8;
+    const int text = a.x + artWidth + 24;
     const int mid = y + artHeight / 2;
-    const auto now = renderer.truncatedText(UI_10_FONT_ID, tr(STR_NOW_READING), right - text);
-    renderer.drawText(UI_10_FONT_ID, text, mid - 38, now.c_str());
-    if (progress.percent >= 0) {
-      Atelier::progress(renderer, Rect{bar, y + artHeight / 4, 6, artHeight / 2}, progress.percent);
+    const int d = std::min(artHeight, a.width * 3 / 5);
+    renderer.fillRoundedRect(a.x + artWidth - d / 2, y, d, d, d / 2, Color::LightGray);
+    Atelier::sectionWaves(renderer, Rect{0, bottom - 192, renderer.getScreenWidth(), 184});
+    Atelier::cover(renderer, Rect{a.x, y, artWidth, artHeight},
+                   book.coverBmpPath.empty() ? "" : UITheme::getCoverThumbPath(book.coverBmpPath, artHeight),
+                   book.title.c_str());
+    const bool start = progress.unread;
+    const int percent = start ? 0 : progress.percent;
+    const auto now =
+        renderer.truncatedText(SMALL_FONT_ID, percent < 0 ? tr(STR_NOW_READING) : tr(STR_READ_PROGRESS), right - text);
+    renderer.drawText(SMALL_FONT_ID, text, mid - 75, now.c_str());
+    if (percent >= 0) {
       char label[48];
-      snprintf(label, sizeof(label), "%d%%", progress.percent);
-      renderer.drawText(ATELIER_SERIF_FONT_ID, text, mid - 10, label);
-      if (progress.total > 0) {
+      snprintf(label, sizeof(label), "%d%%", percent);
+      renderer.drawText(ATELIER_SERIF_FONT_ID, text, mid - 39, label);
+      Atelier::progress(renderer, Rect{text, mid + 32, right - text, 7}, percent);
+      if (progress.total > 0)
         snprintf(label, sizeof(label), tr(STR_CHAPTER_PAGES), progress.page, progress.total);
-        renderer.drawText(SMALL_FONT_ID, text, mid + 45,
-                          renderer.truncatedText(SMALL_FONT_ID, label, right - text).c_str());
-      }
+      else if (start)
+        snprintf(label, sizeof(label), "%s", tr(STR_READ_START));
+      else
+        label[0] = 0;
+      renderer.drawText(SMALL_FONT_ID, text, mid + 48,
+                        renderer.truncatedText(SMALL_FONT_ID, label, right - text).c_str());
     }
-    const int meta = y + artHeight + 10;
-    if (!book.author.empty())
-      renderer.drawText(UI_10_FONT_ID, a.x, meta,
-                        renderer.truncatedText(UI_10_FONT_ID, book.author.c_str(), a.width).c_str());
     const int font = Atelier::headingFont(renderer, book.title.c_str());
-    renderer.drawText(font, a.x, meta + 28, renderer.truncatedText(font, book.title.c_str(), a.width).c_str());
-    Atelier::waves(renderer, Rect{0, meta + 78, renderer.getScreenWidth(), bottom - meta - 82});
+    renderer.drawText(font, a.x, meta, renderer.truncatedText(font, book.title.c_str(), a.width).c_str());
+    if (!book.author.empty())
+      renderer.drawText(
+          UI_10_FONT_ID, a.x, meta + 54,
+          renderer.truncatedText(UI_10_FONT_ID, book.author.c_str(), a.width, EpdFontFamily::ITALIC).c_str(), true,
+          EpdFontFamily::ITALIC);
   } else {
-    int y = a.y + a.height / 4;
-    renderer.drawText(ATELIER_SERIF_FONT_ID, a.x, y, tr(STR_POCKETINK));
-    y += 66;
-    for (const auto& line :
-         renderer.wrappedText(UI_12_FONT_ID, missing ? tr(STR_MISSING_BOOK) : tr(STR_ADD_BOOKS), a.width, 3)) {
-      renderer.drawText(UI_12_FONT_ID, a.x, y, line.c_str());
-      y += renderer.getLineHeight(UI_12_FONT_ID);
-    }
-    Atelier::waves(renderer, Rect{0, y + 12, renderer.getScreenWidth(), bottom - y - 16});
+    const int y = a.y + (bottom - a.y) / 3;
+    if (y - a.y > 136) renderer.drawIcon(BookIcon, a.x + a.width / 2 - 16, y - 62, 32);
+    const char* title = missing ? tr(STR_BOOK_GONE) : tr(STR_FIRST_BOOK);
+    renderer.drawCenteredText(Atelier::headingFont(renderer, title), y, title);
+    renderer.fillRect(a.x + a.width / 2 - 17, y + 62, 34, 3);
+    UITheme::drawCenteredWrappedText(renderer, Rect{a.x, y + 72, a.width, 100}, UI_10_FONT_ID,
+                                     missing ? tr(STR_MISSING_BOOK) : tr(STR_ADD_BOOKS), 3);
+    Atelier::sectionWaves(renderer, Rect{0, bottom - 144, renderer.getScreenWidth(), 138});
   }
   const int n = getMenuItemCount();
   const UIIcon icons[] = {Book, Library, Settings};
-  const char* labels[] = {tr(STR_CONTINUE), tr(STR_LIBRARY), tr(STR_SETTINGS_TITLE)};
+  const char* labels[] = {tr(STR_READ_NOW), tr(STR_LIBRARY), tr(STR_SETTINGS_TITLE)};
   for (int i = 0; i < n; ++i) {
     const int k = i + 3 - n;
     Atelier::action(renderer, actionArea(renderer, n, i), icons[k], labels[k], showPrimaryFocus && i == selectorIndex);

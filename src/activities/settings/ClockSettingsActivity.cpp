@@ -13,6 +13,8 @@
 #include "MappedInputManager.h"
 #include "TimezonePickerActivity.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
+#include "fontIds.h"
 #include "util/Timezones.h"
 
 namespace fui = freeink::ui;
@@ -84,7 +86,20 @@ void ClockSettingsActivity::activateIndex(const int index) {
 }
 
 void ClockSettingsActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  auto margin = lyra ? safeAreaContentMargin(renderer) : fullWidthContentMargin();
+  if (lyra && renderer.getScreenHeight() > 600) {
+    const int left = margin.left + 6;
+    char time[16];
+    if (halClock.isAvailable() && halClock.formatTime(time, sizeof(time), SETTINGS.clockFormat == 1)) {
+      renderer.drawText(ATELIER_SERIF_FONT_ID, left, margin.top + 24, time);
+    } else {
+      renderer.drawText(UI_12_FONT_ID, left, margin.top + 24, tr(STR_NOT_SET));
+    }
+    renderer.drawText(SMALL_FONT_ID, left, margin.top + 102, timezones::table()[timezones::activeIndex()].name);
+    margin.top += 180;
+  }
+  screen.setContentMarginFromScreen(margin);
 
   // Every value is a flash/translation string or the member time buffer, so
   // the render pass allocates nothing.

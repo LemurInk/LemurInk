@@ -7,10 +7,12 @@
 #include <string>
 #include <vector>
 
+#include "CrossPointSettings.h"
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/themes/lyra/LyraTheme.h"
 
 // Modal option picker drawn over the current screen (no clear) via
 // fui::optionDialog. Touch hit-testing is the SDK's InteractionBuffer: each
@@ -225,10 +227,11 @@ class OptionPopup {
     props.padding = fui::Insets{innerPadding, innerPadding, innerPadding, innerPadding};
     props.gap = static_cast<int16_t>(metrics.optionPopupItemSpacing);
     // Rounded invert-fill themes use a black pill, not the default gray focus cursor.
-    if (theme.listSelectionStyle == fui::SelectionStyle::InvertFill && theme.listRowRadius > 0) {
+    const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+    if (lyra || (theme.listSelectionStyle == fui::SelectionStyle::InvertFill && theme.listRowRadius > 0)) {
       props.buttonStyles = fui::defaultButtonStyles();
       props.buttonStyles.focused = props.buttonStyles.selected;
-      fui::setStyleRadius(props.buttonStyles, theme.listRowRadius);
+      fui::setStyleRadius(props.buttonStyles, lyra ? 26 : theme.listRowRadius);
     }
     // defaultPopupStyles() has no border, so opt in using the per-theme frame metrics.
     props.styles = fui::defaultPopupStyles();
@@ -247,8 +250,8 @@ class OptionPopup {
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
     const fui::Rect screen{fui::clampI16(safe.x), fui::clampI16(safe.y), fui::clampI16(safe.width),
                            fui::clampI16(safe.height)};
-    const int16_t width =
-        fui::clampI16(std::min<int>(screen.width * 3 / 4, screen.width - metrics.optionPopupDialogSideMargin * 2));
+    const int16_t width = fui::clampI16(std::min<int>(lyra ? screen.width * 15 / 16 : screen.width * 3 / 4,
+                                                      screen.width - metrics.optionPopupDialogSideMargin * 2));
     const int singleOptionHeight = fui::optionDialogHeight(target, props, width);
     const int maxHeight = screen.height - metrics.optionPopupDialogSideMargin * 2;
     const int visibleCount = std::clamp(1 + (maxHeight - singleOptionHeight) / (props.buttonHeight + props.gap), 1,
@@ -288,6 +291,7 @@ class OptionPopup {
     // Chrome guard first, options after: route() scans newest-first, so the
     // option buttons win inside the dialog and the guard absorbs the rest.
     frame.hit(dialogRect, ACTION_CHROME, 0, fui::InputTouch);
+    if (lyra) Atelier::dim(renderer);
     fui::optionDialog(frame, dialogRect, props);
     if (visibleCount < count) {
       constexpr int16_t barWidth = 4;

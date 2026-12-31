@@ -31,6 +31,7 @@ struct Target {
   int originY;      // First physical row held by buffer
   int rows;         // Number of physical rows held by buffer
   Frame frame;      // Physical placement of the glyph
+  uint8_t weight = 0;
 };
 
 // Half-open rectangle in glyph-local pixel coordinates.
@@ -131,6 +132,22 @@ inline void drawImpl(const uint8_t* bitmap, int width, int height, bool twoBit, 
     int source = y * width + clip.left;
     int destination = rowBit;
     int remaining = clip.right - clip.left;
+    if (target.weight) {
+      // Dilate inside the glyph box before splitting gray planes. Clipped strips still sample their neighbours.
+      const auto inkAt = [&](int i) {
+        return twoBit ? (bitmap[i >> 2] >> (6 - (i & 3) * 2)) & 3 : (bitmap[i >> 3] >> (7 - (i & 7))) & 1;
+      };
+      int left = clip.left ? inkAt(source - 1) : 0;
+      while (remaining--) {
+        const int ink = inkAt(source);
+        const int above = target.weight == 2 && y ? inkAt(source - width) : 0;
+        paintPixel(destination, std::max(ink, std::max(left, above)));
+        left = ink;
+        ++source;
+        destination += stepX;
+      }
+      continue;
+    }
     if (twoBit) {
       // Rows are bit-contiguous, not byte-padded. Align after any clipped prefix.
       while (remaining && (source & 3)) {

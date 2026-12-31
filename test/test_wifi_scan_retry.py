@@ -64,6 +64,7 @@ struct WifiSelectionActivity {
   bool autoConnecting = false;
   bool manualNetworkListRequested = false;
   ListNav listNav;
+  bool keyFocus = true;
   int resultsProcessed = 0;
   void requestUpdate() {}
   void appendHiddenNetworkEntry() { networks.emplace_back(); }
@@ -79,6 +80,7 @@ static WifiSelectionActivity poll(const int startsRefused) {
   WiFi.startsRefused = startsRefused;
   WifiSelectionActivity activity;
   activity.startWifiScan(true);
+  assert(!activity.keyFocus);
   for (int i = 0; i < 1000 && activity.state == WifiSelectionState::SCANNING && !activity.resultsProcessed; ++i) {
     activity.processWifiScanResults();
     now += 10;

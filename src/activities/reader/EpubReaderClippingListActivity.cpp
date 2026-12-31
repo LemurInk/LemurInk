@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "ClippingStore.h"
+#include "CrossPointSettings.h"
 #include "DictionaryDefinitionActivity.h"
 #include "MappedInputManager.h"
 #include "clippings/ClippingPreview.h"
@@ -33,6 +34,10 @@ void EpubReaderClippingListActivity::onEnter() {
 }
 
 int EpubReaderClippingListActivity::listCount() const { return static_cast<int>(CLIPPINGS.clippingCount()); }
+
+void EpubReaderClippingListActivity::drawChrome() {
+  if (SETTINGS.uiTheme != CrossPointSettings::LYRA) UiListActivity::drawChrome();
+}
 
 const char* EpubReaderClippingListActivity::headerTitle() const { return tr(STR_CLIPPINGS); }
 
@@ -175,7 +180,8 @@ bool EpubReaderClippingListActivity::handleButtons() {
 
 void EpubReaderClippingListActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? sectionMargin(tr(STR_CLIPPINGS))
+                                                                                 : safeAreaContentMargin(renderer));
   if (listCount() == 0) {
     screen.centeredText(tr(STR_NO_CLIPPINGS), screen.theme().bodyText);
     return;
@@ -189,6 +195,12 @@ void EpubReaderClippingListActivity::buildScreen(UiScreen& screen) {
   }
 
   fui::ListProps props = makeListProps();
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    props.rowHeight = 100;
+    props.labelText = screen.theme().bodyText;
+    props.labelText.bold = true;
+    props.labelText.maxLines = 2;
+  }
   props.count = static_cast<uint16_t>(listCount());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;

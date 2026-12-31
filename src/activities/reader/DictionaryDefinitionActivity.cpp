@@ -20,6 +20,8 @@
 #include "ReaderUtils.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
+#include "fontIds.h"
 #include "util/DictHtmlPages.h"
 #include "util/HtmlToPlainText.h"
 
@@ -171,8 +173,10 @@ DictionaryDefinitionActivity::BodyArea DictionaryDefinitionActivity::bodyArea() 
   const int contentRight =
       std::max(right, orientation == GfxRenderer::Orientation::LandscapeCounterClockwise ? hintGutterWidth : 0);
   const int x = contentLeft + metrics.contentSidePadding;
-  const int y = std::max(top, isInverted ? metrics.buttonHintsHeight : 0) + metrics.topPadding + metrics.headerHeight +
-                metrics.verticalSpacing;
+  const int y = lookup && SETTINGS.uiTheme == CrossPointSettings::LYRA
+                    ? Atelier::content(renderer, true).y + 113
+                    : std::max(top, isInverted ? metrics.buttonHintsHeight : 0) + metrics.topPadding +
+                          metrics.headerHeight + metrics.verticalSpacing;
   const int bottomArea = std::max(bottom, metrics.buttonHintsHeight) + metrics.verticalSpacing;
   return {x, y, renderer.getScreenWidth() - contentLeft - contentRight - 2 * metrics.contentSidePadding,
           renderer.getScreenHeight() - y - bottomArea};
@@ -717,8 +721,16 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
   if (totalPages > 1) {
     snprintf(counter, sizeof(counter), "%d/%d", currentPage + 1, totalPages);
   }
-  GUI.drawHeader(renderer, Rect{contentX, contentY + metrics.topPadding, contentWidth, metrics.headerHeight},
-                 content.headword.c_str(), counter[0] ? counter : nullptr);
+  if (lookup && SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    Atelier::header(renderer, tr(STR_DICTIONARY), mappedInput.hasTouch(), counter[0] ? counter : nullptr);
+    const auto area = Atelier::content(renderer, true);
+    renderer.drawText(
+        UI_12_FONT_ID, area.x, area.y + 62,
+        renderer.truncatedText(UI_12_FONT_ID, content.headword.c_str(), area.width, EpdFontFamily::BOLD).c_str(), true,
+        EpdFontFamily::BOLD);
+  } else
+    GUI.drawHeader(renderer, Rect{contentX, contentY + metrics.topPadding, contentWidth, metrics.headerHeight},
+                   content.headword.c_str(), counter[0] ? counter : nullptr);
 
   // Body: two-pass draw inside a prewarm scope (same pattern as the reader's
   // renderContents) so SD-card font glyphs load from SD in one batch instead

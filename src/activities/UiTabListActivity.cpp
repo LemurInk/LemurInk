@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cassert>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 
@@ -159,7 +160,8 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
   fui::StyleSet tabStyles;
   tabStyles.explicitlySet = true;
   tabStyles.normal.foreground = fui::Paint::solid(fui::Color::Black);
-  if (tabsFocused) {
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  if (tabsFocused || lyra) {
     tabStyles.selected.background = fui::Paint::solid(fui::Color::Black);
     tabStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
     tabStyles.selected.radius = screen.theme().listRowRadius;
@@ -176,6 +178,12 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
   }
   // Focus/flash states keep the pill instead of falling back to an unset
   // (blank) style.
+  if (lyra) {
+    tabStyles.selected.radius = tabBand / 2;
+    tabProps.gap = 2;
+    tabProps.tabInset = fui::Insets{2, 0, 4, 0};
+    tabProps.contentInset = fui::Insets{2, 0, 2, 0};
+  }
   tabStyles.focused = tabStyles.selected;
   tabStyles.active = tabStyles.selected;
   tabProps.tabStyles = tabStyles;
@@ -188,19 +196,20 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
                           contentTabRect.height};
   // Focused band wash is the Lyra treatment; legacy RoundedRaff keeps the
   // band plain in both states.
-  if (tabsFocused && !metrics.tabPillFullSlot) {
+  if (tabsFocused && !metrics.tabPillFullSlot && !lyra) {
     screen.target().fill(tabRect, fui::Paint::dither(fui::Color::LightGray));
   }
   // Leave space on both sides of the tab labels and selection highlights.
   // Draw the line below the tabs across the full background width.
   const auto divider = static_cast<int16_t>(std::max(1, metrics.headerUnderlineSize));
-  const auto side = static_cast<int16_t>(metrics.contentSidePadding);
+  const auto side = static_cast<int16_t>(lyra ? 0 : metrics.contentSidePadding);
   const fui::Rect slotsRect{static_cast<int16_t>(contentTabRect.x + side), tabRect.y,
                             static_cast<int16_t>(contentTabRect.width - 2 * side),
                             static_cast<int16_t>(tabRect.height - divider)};
   tabProps.divider = false;
   fui::tabBar(screen.frame(), slotsRect, tabProps);
-  screen.target().fill(fui::Rect{tabRect.x, static_cast<int16_t>(tabRect.bottom() - divider), tabRect.width, divider},
-                       fui::Paint::solid(fui::Color::Black));
+  if (!lyra || (tabsFocused && !mappedInput.hasTouch()))
+    screen.target().fill(fui::Rect{tabRect.x, static_cast<int16_t>(tabRect.bottom() - divider), tabRect.width, divider},
+                         fui::Paint::solid(fui::Color::Black));
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 }

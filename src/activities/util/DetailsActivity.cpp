@@ -15,6 +15,8 @@
 #include "activities/reader/DictionaryDefinitionActivity.h"
 #include "components/CatalogScreens.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
+#include "fontIds.h"
 #include "util/DictHtmlPages.h"
 #include "util/HtmlToPlainText.h"
 
@@ -129,7 +131,11 @@ bool DetailsActivity::paintCover(fui::DrawTarget&, const fui::Rect rect, const f
                                  void* user) {
   auto* self = static_cast<DetailsActivity*>(user);
   if (self->spec.coverPath.empty()) {
-    GUI.drawCoverPlaceholder(self->renderer, Rect{rect.x, rect.y, rect.width, rect.height});
+    const Rect box{rect.x, rect.y, rect.width, rect.height};
+    if (SETTINGS.uiTheme == CrossPointSettings::LYRA)
+      Atelier::cover(self->renderer, box, "", self->spec.title.c_str());
+    else
+      GUI.drawCoverPlaceholder(self->renderer, box);
     self->coverRect = fui::Rect{};
   } else {
     self->coverRect = rect;
@@ -197,12 +203,16 @@ void DetailsActivity::buildScreen(UiScreen& screen) {
     button.styles.normal.border = fui::Paint::solid(fui::Color::Black);
     button.styles.normal.borderWidth = 1;
     button.text = theme.bodyText;
-    button.radius = theme.controlRadius;
+    button.radius = SETTINGS.uiTheme == CrossPointSettings::LYRA ? theme.rowHeight / 2 : theme.controlRadius;
     button.minTouchSize = theme.minTouchSize;
   };
   props.primary.label = asPtr(spec.actionLabel);
   props.primary.action = ACTION_PRIMARY;
   styleButton(props.primary);
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA && mappedInput.hasTouch()) {
+    props.primary.styles.normal.background = fui::Paint::solid(fui::Color::Black);
+    props.primary.styles.normal.foreground = fui::Paint::solid(fui::Color::White);
+  }
   if (!spec.description.empty()) {
     props.more.label = tr(STR_DETAILS);
     props.more.action = ACTION_MORE;

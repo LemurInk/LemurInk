@@ -42,7 +42,8 @@ void TimezonePickerActivity::activateIndex(const int index) {
 }
 
 void TimezonePickerActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? safeAreaContentMargin(renderer)
+                                                                                 : fullWidthContentMargin());
 
   fui::ListProps props = makeListProps();
   props.items = rowItems_.data();
@@ -51,6 +52,6 @@ void TimezonePickerActivity::buildScreen(UiScreen& screen) {
   props.valueInset = 8;
   props.labelText = screen.theme().smallText;
   props.labelText.maxLines = 1;
-  syncListViewport(screen, props);
+  syncListViewport(screen, props, 0, true);
   screen.list(props);
 }

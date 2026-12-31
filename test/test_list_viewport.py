@@ -15,7 +15,11 @@ harness = r"""
 #include <components/lists/list.h>
 #include <cassert>
 namespace fui = freeink::ui;
+struct CrossPointSettings { enum { LYRA }; int uiTheme = 1; } SETTINGS;
+namespace Atelier { constexpr int ROW = 72, DENSE_ROW = 61; }
 struct UiScreen {
+  fui::ThemeTokens tokens{};
+  const fui::ThemeTokens& theme() const { return tokens; }
   int16_t height = 80;
   void syncListViewport(fui::ListNav& nav, fui::ListProps& props, int count, int offset) {
     nav.syncToProps({0, 0, 200, height}, 20, 0, count, props, offset);
@@ -24,12 +28,34 @@ struct UiScreen {
 struct UiListActivity {
   fui::ListNav nav;
   int count = 16;
+  bool keyFocus = false;
+  struct { bool hasTouch() const { return true; } } mappedInput;
   fui::ListNav& activeNav() { return nav; }
   int listCount() const { return count; }
-  void syncListViewport(UiScreen&, fui::ListProps&, int = 0);
+  static void styleListRows(UiScreen&, fui::ListProps&, int);
+  void syncListViewport(UiScreen&, fui::ListProps&, int = 0, bool = false);
 };
 """ + method + r"""
 int main() {
+  {
+    SETTINGS.uiTheme = CrossPointSettings::LYRA;
+    UiListActivity activity;
+    UiScreen screen;
+    for (bool keys : {false,true}) {
+      activity.keyFocus = keys;
+      fui::ListProps props;
+      props.count = 7;
+      activity.syncListViewport(screen, props);
+      assert(props.rowHeight == 72 && props.rowGap == 0 && props.labelText.bold);
+      assert(props.selectedIndex == 0 && props.rowStyles.explicitlySet == !keys);
+      assert(!props.partialTrailingRow);
+    }
+    activity.keyFocus = false;
+    fui::ListProps chapters;
+    activity.syncListViewport(screen, chapters, 0, true);
+    assert(!chapters.rowStyles.explicitlySet);
+    SETTINGS.uiTheme = 1;
+  }
   for (int offset : {0, 1}) {
     UiListActivity activity;
     UiScreen screen;
@@ -46,6 +72,12 @@ int main() {
     nav.requestScroll(-4);
     activity.syncListViewport(screen, props, offset);
     assert(nav.top == 0 && props.topIndex == 0 && nav.selected == 5 + offset);
+
+    // A direction key arriving before the swipe is painted supersedes that swipe.
+    nav.requestScroll(4);
+    nav.requestSelection(1 + offset);
+    activity.syncListViewport(screen, props, offset);
+    assert(props.topIndex == 0 && props.selectedIndex == 1);
 
     // Wrapped settings rows: button follow must preserve the measured viewport
     // even when the fixed-height estimate says the entire list fits.

@@ -122,32 +122,62 @@ void SyncStatusActivity::buildScreen(UiScreen& screen) {
   const bool compact = bottom - a.y < (plugins ? 720 : 635);
   const int rowHeight = compact ? std::clamp((bottom - a.y - 196) / listCount(), 44, 62) : 76;
   const int top = std::max(a.y + 138, bottom - listCount() * rowHeight - 18);
-  const int card = a.y + (lyra ? (compact ? 50 : 58) : 6);
+  int card = a.y + (lyra ? 54 : 6);
   const bool account = KOREADER_STORE.hasCredentials();
   const bool eligible = available && progress.percent >= 0;
-  if (lyra) Atelier::header(renderer, tr(STR_SYNC), mappedInput.hasTouch());
+  if (lyra && !compact)
+    card = Atelier::sectionHeader(renderer, a, tr(STR_SYNC), a.width, true) + 32;
+  else if (lyra)
+    Atelier::header(renderer, tr(STR_SYNC), mappedInput.hasTouch());
   const auto label = [&](int y, const char* text) {
     UITheme::drawCenteredText(renderer, a, SMALL_FONT_ID, y,
                               renderer.truncatedText(SMALL_FONT_ID, text, a.width - 28).c_str());
   };
-  if (lyra && !compact) renderer.drawRoundedRect(a.x, card, a.width, top - card - 96, 2, 14, true);
   const auto title = book.path.empty()    ? std::string(tr(STR_SELECT_BOOK))
                      : book.title.empty() ? FsHelpers::getFileNameWithoutExtension(book.path)
                                           : book.title;
-  UITheme::drawCenteredText(
-      renderer, a, UI_12_FONT_ID, card + (compact ? 0 : 24),
-      renderer.truncatedText(UI_12_FONT_ID, title.c_str(), a.width - 32, EpdFontFamily::BOLD).c_str(), true,
-      EpdFontFamily::BOLD);
-  if (!compact) label(card + 70, book.author.c_str());
-  if (eligible) {
-    char value[24];
-    snprintf(value, sizeof(value), "%d%%", progress.percent);
-    const int y = card + (compact ? 36 : 116);
-    Atelier::progress(renderer, Rect{a.x + 24, y + 10, a.width - 110, 9}, progress.percent);
-    renderer.drawText(UI_10_FONT_ID, a.x + a.width - 72, y, value);
-    if (!compact && progress.total) {
-      snprintf(value, sizeof(value), tr(STR_CHAPTER_PAGES), progress.page, progress.total);
-      label(y + 44, value);
+  if (lyra && !compact && !book.path.empty()) {
+    const int height = std::min(184, top - card - 86);
+    const int x = a.x + height * 3 / 4 + 22;
+    const int width = a.x + a.width - x;
+    Atelier::cover(renderer, Rect{a.x, card, height * 3 / 4, height},
+                   book.coverBmpPath.empty()
+                       ? ""
+                       : UITheme::getCoverThumbPath(book.coverBmpPath, Atelier::homeCoverHeight(renderer)),
+                   title.c_str());
+    renderer.drawText(SMALL_FONT_ID, x, card,
+                      renderer.truncatedText(SMALL_FONT_ID, book.author.c_str(), width).c_str());
+    renderer.drawText(UI_12_FONT_ID, x, card + 34,
+                      renderer.truncatedText(UI_12_FONT_ID, title.c_str(), width, EpdFontFamily::BOLD).c_str(), true,
+                      EpdFontFamily::BOLD);
+    if (eligible) {
+      char value[48];
+      snprintf(value, sizeof(value), "%d%%", progress.percent);
+      Atelier::progress(renderer, Rect{x, card + 101, width - 82, 8}, progress.percent);
+      renderer.drawText(UI_10_FONT_ID, x + width - 72, card + 88, value);
+      if (progress.total) {
+        snprintf(value, sizeof(value), tr(STR_CHAPTER_PAGES), progress.page, progress.total);
+        renderer.drawText(SMALL_FONT_ID, x, card + 132, renderer.truncatedText(SMALL_FONT_ID, value, width).c_str());
+      }
+    } else if (progress.unread) {
+      renderer.drawText(UI_10_FONT_ID, x, card + 95, tr(STR_NOT_STARTED), true, EpdFontFamily::ITALIC);
+    }
+  } else {
+    UITheme::drawCenteredText(
+        renderer, a, UI_12_FONT_ID, card + (compact ? 0 : 24),
+        renderer.truncatedText(UI_12_FONT_ID, title.c_str(), a.width - 32, EpdFontFamily::BOLD).c_str(), true,
+        EpdFontFamily::BOLD);
+    if (!compact) label(card + 70, book.author.c_str());
+    if (eligible) {
+      char value[24];
+      snprintf(value, sizeof(value), "%d%%", progress.percent);
+      const int y = card + (compact ? 36 : 116);
+      Atelier::progress(renderer, Rect{a.x + 24, y + 10, a.width - 110, 9}, progress.percent);
+      renderer.drawText(UI_10_FONT_ID, a.x + a.width - 72, y, value);
+      if (!compact && progress.total) {
+        snprintf(value, sizeof(value), tr(STR_CHAPTER_PAGES), progress.page, progress.total);
+        label(y + 44, value);
+      }
     }
   }
   const char* status = !account     ? tr(STR_NO_CREDENTIALS_MSG)
@@ -176,6 +206,12 @@ void SyncStatusActivity::buildScreen(UiScreen& screen) {
   props.items = items;
   props.action = ACTION_ROW;
   props.count = listCount();
+  if (lyra) {
+    props.labelText = screen.theme().bodyText;
+    props.labelText.bold = true;
+    props.valueText = screen.theme().smallText;
+    props.valueText.bold = true;
+  }
   props.rowHeight = rowHeight;
   props.rowGap = 0;
   props.rowInset = 0;
@@ -185,12 +221,8 @@ void SyncStatusActivity::buildScreen(UiScreen& screen) {
   const int primary = listCount() - 1 - nav.top;
   if (lyra && primary >= 0 && primary < nav.drawnRows) {
     const int y = top + primary * rowHeight;
-    const auto text =
-        renderer.truncatedText(UI_10_FONT_ID, items[listCount() - 1].label, a.width - 28, EpdFontFamily::BOLD);
     renderer.fillRect(a.x, y, a.width, rowHeight, false);
-    renderer.fillRoundedRect(a.x + 5, y + 5, a.width - 10, rowHeight - 10, 9, Color::Black);
-    if (nav.selected == listCount() - 1) renderer.drawRoundedRect(a.x, y, a.width, rowHeight, 2, 12, true);
-    UITheme::drawCenteredText(renderer, a, UI_10_FONT_ID, y + (rowHeight - renderer.getLineHeight(UI_10_FONT_ID)) / 2,
-                              text.c_str(), false, EpdFontFamily::BOLD);
+    Atelier::primaryButton(renderer, Rect{a.x + 5, y + 5, a.width - 10, rowHeight - 10}, items[listCount() - 1].label);
+    if (nav.selected == listCount() - 1) renderer.drawRoundedRect(a.x, y, a.width, rowHeight, 2, rowHeight / 2, true);
   }
 }

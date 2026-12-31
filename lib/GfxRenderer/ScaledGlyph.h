@@ -7,6 +7,15 @@
 // GfxRenderer, so the host tests exercise them directly.
 namespace scaledGlyph {
 
+// Scaled glyphs stream one row at a time. Sample neighbours before packing the row, including across run boundaries.
+template <typename Level>
+inline int weightedLevel(const Level& sample, int x, int y, uint8_t weight) {
+  int ink = sample(x, y);
+  if (weight && x) ink = std::max(ink, sample(x - 1, y));
+  if (weight == 2 && y) ink = std::max(ink, sample(x, y - 1));
+  return ink;
+}
+
 // SUP/SUB glyphs draw at half size.
 constexpr int SUP_SUB_SCALE_NUM = 1;
 constexpr int SUP_SUB_SCALE_DEN = 2;

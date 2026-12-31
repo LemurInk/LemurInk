@@ -8,8 +8,11 @@
 #include <algorithm>
 #include <numeric>
 
+#include "CrossPointSettings.h"
 #include "HeaderBackTapTarget.h"
 #include "UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
+#include "fontIds.h"
 #include "icons/headerIcons.h"
 
 namespace fui = freeink::ui;
@@ -17,6 +20,12 @@ namespace fui = freeink::ui;
 void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const char* title,
                          const CatalogHeaderButton& trailing, const CatalogHeaderButton& adjacent,
                          const fui::ActionId backAction) {
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA && trailing.action == fui::NO_ACTION &&
+      adjacent.action == fui::NO_ACTION && backAction == fui::NO_ACTION) {
+    Atelier::header(renderer, title, gpio.hasTouch());
+    screen.setContentMarginFromScreen(UiAppHost::safeAreaContentMargin(renderer));
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto& theme = screen.theme();
   fui::HeaderProps header;

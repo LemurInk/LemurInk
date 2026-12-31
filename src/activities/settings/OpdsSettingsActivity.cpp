@@ -5,6 +5,7 @@
 #include <I18n.h>
 #include <Logging.h>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
@@ -186,7 +187,8 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // The sub-header band touches the header, so remove the gap below it.
   auto margin = safeAreaContentMargin(renderer);
-  margin.top = static_cast<int16_t>(margin.top - metrics.verticalSpacing);
+  if (SETTINGS.uiTheme != CrossPointSettings::LYRA)
+    margin.top = static_cast<int16_t>(margin.top - metrics.verticalSpacing);
   screen.setContentMarginFromScreen(margin);
 
   // URL hint where the old sub-header band sat.
@@ -222,9 +224,7 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
 }
 
 const char* OpdsSettingsActivity::headerTitle() const {
-  // Reuse STR_OPDS_BROWSER as the "edit existing server" title.
-  // New server creation uses STR_ADD_SERVER.
-  return isNewServer ? tr(STR_ADD_SERVER) : tr(STR_OPDS_BROWSER);
+  return isNewServer ? tr(STR_ADD_SERVER) : tr(STR_EDIT_OPDS_SERVER);
 }
 
 void OpdsSettingsActivity::drawFooter() {

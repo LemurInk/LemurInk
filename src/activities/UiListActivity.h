@@ -75,6 +75,7 @@ class UiListActivity : public Activity, protected UiAppHost {
   // with headerTitle(); override either for custom chrome.
   virtual const char* headerTitle() const { return nullptr; }
   virtual void drawChrome();
+  freeink::ui::Insets sectionMargin(const char* title);
   // Button hints, drawn after the app renders. Default: Back/Select/Up/Down.
   virtual void drawFooter();
 
@@ -84,7 +85,9 @@ class UiListActivity : public Activity, protected UiAppHost {
   // right before screen.list(props).
   // SDK resolves fonts, content padding and touch minimum before measuring.
   // selectionOffset reserves leading ring entries such as the tab bar.
-  void syncListViewport(UiScreen& screen, freeink::ui::ListProps& props, int selectionOffset = 0);
+  static void styleListRows(UiScreen& screen, freeink::ui::ListProps& props, int height);
+  void syncListViewport(UiScreen& screen, freeink::ui::ListProps& props, int selectionOffset = 0,
+                        bool showSelection = false);
   // Move the selection to index and pull the viewport to it.
   void moveSelectionTo(int index);
 
@@ -100,6 +103,7 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Named apart from UiAppHost::routeTouch so the host overload stays visible
   // (not name-hidden) to subclasses with extra touch surfaces.
   bool routeListTouch();
+  std::atomic<bool> keyFocus{false};
 #if FREEINK_CAP_TOUCH
   static void swipeDeleteTrampoline(const freeink::ui::ActionEvent& event, void* user);
   bool handleSwipeDeleteInput();

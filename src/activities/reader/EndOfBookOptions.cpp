@@ -7,6 +7,7 @@
 
 #include "CrossPointSettings.h"
 #include "ReaderUtils.h"
+#include "components/themes/lyra/LyraTheme.h"
 // ReaderUtils.h pulls in ActivityManager.h, which only forward-declares Activity while holding
 // std::unique_ptr<Activity> members. Destroying that unique_ptr needs the complete type, so the
 // definition must be visible here.
@@ -160,7 +161,7 @@ void EndOfBookOptions::buildListScreen(UiScreen& screen) {
   // Same layout math as render(): the list band starts under the title/subtitle it
   // draws, and stops above the button hints (the safe-area bottom edge).
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int titleY = safe.y + safe.height / 8;
+  const int titleY = safe.y + safe.height / (SETTINGS.uiTheme == CrossPointSettings::LYRA ? 4 : 8);
   const int subtitleY = titleY + renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
   const int listTop = subtitleY + renderer.getLineHeight(UI_10_FONT_ID) + metrics.verticalSpacing * 2;
   screen.setContentMarginFromScreen(fui::Insets{
@@ -195,12 +196,17 @@ void EndOfBookOptions::render(GfxRenderer& renderer, const MappedInputManager& i
   // positions derive from the safe-area height and font line heights so other panel
   // resolutions scale (review request on #2532).
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int titleY = safe.y + safe.height / 8;
+  const int titleY = safe.y + safe.height / (SETTINGS.uiTheme == CrossPointSettings::LYRA ? 4 : 8);
   const int subtitleY = titleY + renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
 
   UITheme::drawCenteredText(renderer, safe, UI_12_FONT_ID, titleY, tr(STR_END_OF_BOOK), true, EpdFontFamily::BOLD);
   UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, subtitleY, tr(STR_EOB_CONTINUE_WITH));
 
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    renderer.fillRect(safe.x + safe.width / 2 - 16, titleY - 16, 32, 3);
+    const int height = safe.height / 6;
+    Atelier::sectionWaves(renderer, Rect{safe.x, safe.y + safe.height - height, safe.width, height});
+  }
   // The list renders through the FreeInkApp so its rows register touch hit
   // rects; renderUi re-derives the device context, picking up any rotation
   // since construction (reader menu rotate).

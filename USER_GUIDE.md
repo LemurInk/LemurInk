@@ -112,7 +112,7 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 ### 3.1 Home Screen
 
-In the default Lyra theme, choose **Continue** to reopen the book shown on Home. Touch the action or use the direction keys and **Confirm**. **Library** opens the index and **Settings** opens the device controls. Tap **More** or hold **Confirm** to reach the other Home actions, including file transfers and any enabled catalogue or plugin shortcut. **Back** closes that menu.
+In the default Lyra theme, choose **Read** to reopen the book shown on Home. Touch the action or use the direction keys and **Confirm**. **Library** opens the index and **Settings** opens the device controls. Tap **More** or hold **Confirm** to reach the other Home actions, including file transfers and any enabled catalogue or plugin shortcut. **Back** closes that menu.
 
 When the latest file is missing, restore the card or choose another title in Library. To add books, open **Settings → Import books**. A patterned book stands in for missing cover art.
 
@@ -120,9 +120,10 @@ When the latest file is missing, restore the card or choose another title in Lib
 
 In Lyra, the wave motif appears on Home, Library and Settings. Reading starts directly below the status strip. Your status bar preferences control whether it shows a title. The percentage measures the whole book through the end of the displayed page. The two numbers beside **Ch.** count pages in the current chapter. They can change when you change type size. Unknown counts are omitted. See [Reading Mode](#4-reading-mode) for navigation.
 
-In Lyra, open **Text Settings** in the reader menu or tap **Text** in the toolbar. The bottom panel previews a passage from the current page. If the page has no text, the reader uses a translated sample.
+In Lyra, open **Text Settings** in the reader menu or tap the center of an EPUB page and choose **T** on the toolbar. The bottom panel previews a passage from the current page. If the page has no text, the reader uses a translated sample.
 
-- Tap **Font** to choose a family. Drag or tap either slider to set font size or line spacing. Changes save when you lift your finger.
+- Tap **Font** to choose a family. Tap a slider or drag its handle to change font size or line spacing. Changes save when you lift your finger.
+- Use **Text weight** to choose **Regular**, **Medium** or **Heavy**. With buttons, select the row and press **Confirm** to choose a level. In any theme, open **Text Settings → Layout → Text weight** to change the same setting. It applies to the preview and to book text across restarts. It thickens the strokes within each letter, so line breaks and page numbers stay the same. Fine details can fill in at small sizes. Choose **Regular** to restore the original strokes.
 - Choose a margin preset or tap **Margins** for the full range. Tap **Show** or **Hide** for images, or tap **EPUB images** for all modes, including placeholders and black and white.
 - Tap **Aa** for the advanced tabs. With buttons, move the focus and press **Confirm** to open the selected control.
 - **Back** closes a picker or returns from the tabs to the panel. Swipe down from the handle, tap the preview or press **Back** to close the panel. The reader uses a saved text position to keep your passage in view when the layout changes.
@@ -138,7 +139,7 @@ The Browse Files screen acts as a file and folder browser. The full path to the 
 
 ### 3.4 Library Screen
 
-The Library indexes up to 4,096 supported books on the SD card and shows their titles and authors without requiring you to remember their folders. Its three tabs provide different views. In Lyra the active tab is underlined. Books without a thumbnail show a cover with their title. Rows show reading progress as a bar and percentage when available. The three bars beside Search show the sort direction. Tap them to reverse it. Returning from a book restores its selection, search and sort order while the device stays on. Use **Clear search** after a miss or **Browse Files** if the index is empty.
+The Library indexes up to 4,096 supported books on the SD card and shows their titles and authors without requiring you to remember their folders. Its three tabs provide different views. In Lyra a black pill marks the active tab. Books without a thumbnail show a cover with their title. Rows show reading progress as a bar and percentage when available. The three bars beside Search show the sort direction. Tap them to reverse it. Returning from a book restores its selection, search and sort order while the device stays on. Use **Clear search** after a miss or **Browse Files** if the index is empty.
 
 - **Recent** shows the books you opened most recently (up to ten) at the top, followed by the rest of the library ordered by when each file arrived on the card. Down shows the newest first; up shows the oldest files first, without the opened books on top. With **Hide New Files in Recent** turned on, the tab lists only the books you opened: down shows the most recently opened first, and up shows the least recently opened first. The setting applies only while no search is active; search results include books you have not opened.
 - **Authors** groups books by author. Up sorts A-Z and down sorts Z-A.
@@ -220,7 +221,7 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 
 ### 3.6 Settings
 
-Lyra shows the installed version beside the PocketInk wordmark. On short screens both appear in the header. Tap the heading to go back. Start with **Display**, **Controls**, **Sync**, **Import books**, **System** or **Connectivity**. Scroll for **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. Available controls depend on the hardware.
+Lyra shows the installed version beside the PocketInk wordmark. On short screens the version appears below the heading and the logo is hidden. Tap the heading to go back. Start with **Display**, **Controls**, **Sync**, **Import books**, **System** or **Connectivity**. Scroll for **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. Available controls depend on the hardware.
 
 Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
@@ -270,8 +271,8 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 - **UI Theme**: Set which UI theme to use:
   
   - "Classic" - The original Crosspoint theme
-  - "Lyra" - The new theme for Crosspoint featuring rounded elements and menu icons
-  - "Lyra Extended" - Lyra, but displays 3 books instead of 1 on the **[Home Screen](#31-home-screen)**
+  - "Lyra" - The default PocketInk theme with serif headings, rounded controls and a live text preview
+  - "Lyra Extended" - Shows three books on the **[Home Screen](#31-home-screen)**
   - "RoundedRaff" - A rounded theme with additional visual styling
 
 - **UI Font**: Default uses the built-in Noto Serif for menus and interface text. You can select an SD card font here without changing the book font. See [Menu Fonts](docs/sd-card-fonts.md#menu-fonts) for supported files and sizes.

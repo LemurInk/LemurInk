@@ -4,10 +4,12 @@
 
 #include <algorithm>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/UiAppHost.h"
+#include "components/themes/lyra/LyraSlider.h"
 #include "fontIds.h"
 
 // Shared slider-dialog popup, drawn over the current screen (no clear) via
@@ -129,7 +131,17 @@ inline void buildSliderDialogScreen(UiAppHost::UiScreen& screen, freeink::ui::Gf
   // readout and the slider band (which already carries its endpoints line).
   const int16_t height =
       fui::clampI16(fui::optionDialogHeight(screen.target(), props, width) - theme.spaceMd, 0, screenRect.height);
-  const fui::Rect dialog = fui::centeredRect(screenRect, fui::Size{width, height});
+  const bool sheet = touch && SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  if (sheet) {
+    props.buttonStyles = fui::defaultButtonStyles();
+    fui::setStyleRadius(props.buttonStyles, props.buttonHeight / 2);
+    options[2].state = fui::StateSelected;
+  } else {
+    props.buttonStyles = {};
+  }
+  const fui::Rect dialog =
+      sheet ? fui::makeRect(screenRect.x + 4, screenRect.bottom() - height - 4, screenRect.width - 8, height)
+            : fui::centeredRect(screenRect, fui::Size{width, height});
   // Chrome guard first, controls after: routing scans newest-first, so the
   // buttons and slider win inside the dialog and the guard absorbs the rest —
   // same pattern as OptionPopup.
@@ -166,6 +178,12 @@ inline void buildSliderDialogScreen(UiAppHost::UiScreen& screen, freeink::ui::Gf
     screen.target().text(caption, spec.maxLabel, endpoint);
   }
 
+  if (sheet) {
+    const auto track = fui::makeRect(band.x + 14, band.y + capLh + theme.spaceMd, band.width - 28, bandHeight);
+    Atelier::sliderTrack(screen.target(), track, spec.value, spec.max);
+    screen.frame().hit(track, spec.sliderAction, 0, fui::InputTouch | fui::InputDrag);
+    return;
+  }
   fui::CapsuleSliderProps capsule;
   capsule.value = spec.value;
   capsule.max = spec.max;

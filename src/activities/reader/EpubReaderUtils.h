@@ -48,6 +48,7 @@ inline bool saveProgress(const Epub& epub, int spineIndex, int pageNumber, int p
 // Draws a page as the reader shows it: its content, then the reading guidelines when they are on.
 __attribute__((noinline)) inline void renderPage(GfxRenderer& renderer, const Page& page, const int fontId, const int x,
                                                  const int y) {
+  const GfxRenderer::GlyphWeightScope weight(renderer, SETTINGS.textWeight);
   page.render(renderer, fontId, x, y);
   if (!SETTINGS.readingGuidelinesEnabled) return;
   int top, right, bottom, left;

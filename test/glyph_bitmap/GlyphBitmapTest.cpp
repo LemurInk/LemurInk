@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <utility>
 #include <vector>
@@ -39,7 +40,7 @@ struct Rect {
 };
 
 void compare(int orientation, int rotation, bool twoBit, Plane plane, bool state, int width, int height, int x, int y,
-             int originY, int rows, Rect clip) {
+             int originY, int rows, Rect clip, uint8_t weight = 0) {
   SCOPED_TRACE(::testing::Message() << orientation << ',' << rotation << ',' << twoBit << ',' << static_cast<int>(plane)
                                     << ',' << state << " size=" << width << 'x' << height << " at=" << x << ',' << y
                                     << " band=" << originY << ',' << rows);
@@ -59,16 +60,23 @@ void compare(int orientation, int rotation, bool twoBit, Plane plane, bool state
       const auto [px, py] = physical(orientation, lx, ly);
       if (px < 0 || px >= PANEL_WIDTH || py < originY || py >= originY + rows) continue;
       const int source = gy * width + gx;
+      auto sample = [&](int pos) {
+        if (twoBit) return (bitmap[pos / 4] >> (6 - 2 * (pos % 4))) & 3;
+        return (bitmap[pos / 8] >> (7 - pos % 8)) & 1;
+      };
+      int coverage = sample(source);
+      if (weight && gx) coverage = std::max(coverage, sample(source - 1));
+      if (weight == 2 && gy) coverage = std::max(coverage, sample(source - width));
       bool draw = false;
       bool black = state;
       if (twoBit) {
-        const int value = 3 - ((bitmap[source / 4] >> ((3 - source % 4) * 2)) & 3);
+        const int value = 3 - coverage;
         if (plane == Plane::BW) draw = value < 3;
         if (plane == Plane::GrayLSB) draw = value == 1;
         if (plane == Plane::GrayMSB) draw = value == 1 || value == 2;
         if (plane != Plane::BW) black = false;
       } else {
-        draw = (bitmap[source / 8] >> (7 - source % 8)) & 1;
+        draw = coverage != 0;
       }
       if (!draw) continue;
       auto& byte = expected[16 + (py - originY) * STRIDE + px / 8];
@@ -86,7 +94,7 @@ void compare(int orientation, int rotation, bool twoBit, Plane plane, bool state
   const auto [xx, xy] = physical(orientation, x + dxX, y + dxY);
   const auto [yx, yy] = physical(orientation, x + dyX, y + dyY);
   const glyphBitmap::Target target{
-      actual.data() + 16, PANEL_WIDTH, STRIDE, originY, rows, {px, py, xx - px, xy - py, yx - px, yy - py}};
+      actual.data() + 16, PANEL_WIDTH, STRIDE, originY, rows, {px, py, xx - px, xy - py, yx - px, yy - py}, weight};
   glyphBitmap::draw(bitmap.data(), width, height, twoBit, plane, state, target, local);
   EXPECT_EQ(expected, actual);
   if (plane == Plane::GrayMSB) return;
@@ -139,6 +147,21 @@ TEST(GlyphBitmap, EmptyAndFullyClippedGlyphsDoNotWrite) {
       compare(orientation, rotation, true, Plane::BW, true, 0, 0, 0, 0, 0, 32, {0, 0, 40, 32});
       compare(orientation, rotation, true, Plane::BW, true, 11, 9, 100, 100, 0, 32, {0, 0, 40, 32});
       compare(orientation, rotation, true, Plane::BW, true, 11, 9, 0, 0, 0, 32, {12, 10, 15, 20});
+    }
+  }
+}
+
+TEST(GlyphBitmap, WeightRespectsClippingAndPackedRows) {
+  for (int orientation = 0; orientation < 4; ++orientation) {
+    for (int rotation = 0; rotation < 2; ++rotation) {
+      for (bool twoBit : {false, true}) {
+        for (Plane plane : {Plane::BW, Plane::GrayLSB, Plane::GrayMSB}) {
+          for (uint8_t weight : {1, 2}) {
+            compare(orientation, rotation, twoBit, plane, true, 13, 11, 7, 15, 4, 22, {8, 5, 18, 24}, weight);
+            compare(orientation, rotation, twoBit, plane, false, 13, 11, 7, 15, 8, 7, {0, 0, 40, 32}, weight);
+          }
+        }
+      }
     }
   }
 }

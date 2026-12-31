@@ -43,7 +43,7 @@ make_props = method(host, "fui::ListProps UiAppHost::makeListProps() {").replace
 sync = lists.split("void UiListActivity::syncListViewport(", 1)[1]
 sync = "void TextSettingsActivity::syncListViewport(" + sync.split(
     "\nvoid UiListActivity::drawChrome", 1
-)[0]
+)[0].replace("UiListActivity::", "TextSettingsActivity::")
 tab_bar = tabs.split("void UiTabListActivity::buildTabBar(UiScreen& screen) {", 1)[1]
 chrome = activity.split("void TextSettingsActivity::drawChrome() {", 1)[1]
 chrome = chrome.split("\nvoid TextSettingsActivity::drawFooter()", 1)[0]
@@ -151,7 +151,9 @@ struct TextSettingsActivity : UiTabListActivity {
   fui::ListNav nav;
   fui::ListNav& activeNav() { return nav; }
   int listCount() const { return rowItems_.size(); }
-  void syncListViewport(UiScreen&, fui::ListProps&, int);
+  bool keyFocus = false;
+  static void styleListRows(UiScreen&, fui::ListProps&, int);
+  void syncListViewport(UiScreen&, fui::ListProps&, int, bool = false);
   void syncTabListViewport(UiScreen& screen, fui::ListProps& props) {
     syncListViewport(screen, props, 1);
   }

@@ -10,6 +10,7 @@
 #include <Logging.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -29,6 +30,32 @@
 
 void BaseTheme::setCheckboxRow(freeink::ui::ListItem& item, const bool checked) {
   item.value = nullptr;
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    // BW1 masks use the row foreground, including when a key selects the row.
+    static constexpr auto masks = [] {
+      std::array<std::array<uint8_t, 128>, 2> bits{};
+      for (int y = 2; y < 30; ++y) {
+        for (int x = 2; x < 30; ++x) {
+          const int dx = std::max(0, std::max(8 - x, x - 23));
+          const int dy = std::max(0, std::max(8 - y, y - 23));
+          const int d = dx * dx + dy * dy;
+          if (d > 42) continue;
+          const int pos = y * 4 + x / 8;
+          const uint8_t bit = 0x80 >> (x % 8);
+          if (d > 20) bits[0][pos] |= bit;
+          const bool tick =
+              (x >= 8 && x <= 14 && y - x >= 4 && y - x <= 8) || (x >= 14 && x <= 24 && y + x >= 32 && y + x <= 36);
+          if (!tick) bits[1][pos] |= bit;
+        }
+      }
+      return bits;
+    }();
+    static constexpr freeink::ui::BitmapRef icons[] = {{masks[0].data(), 32, 32}, {masks[1].data(), 32, 32}};
+    item.valueIcon = &icons[checked];
+    item.toggle = false;
+    return;
+  }
+  item.valueIcon = nullptr;
   item.toggle = true;
   item.toggleChecked = checked;
 }
@@ -53,27 +80,30 @@ void drawBookmarkStatusIcon(const GfxRenderer& renderer, const int x, const int 
 
 }  // namespace
 
-void BaseTheme::drawBatteryLeft(const GfxRenderer& renderer, Rect rect, const bool showPercentage) const {
+void BaseTheme::drawBatteryLeft(const GfxRenderer& renderer, Rect rect, const bool showPercentage, bool header) const {
+  const int font = header ? UI_10_FONT_ID : SMALL_FONT_ID;
+  const auto style = header ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
   // Left aligned: icon on left, percentage on right (reader mode)
   const uint16_t percentage = powerManager.getBatteryPercentage();
   // Center the icon on the digits' ink, which sits a font-dependent distance
   // below the text line's top (the font scales with uiScale).
   int y = rect.y + 6;
-  const auto fontIt = renderer.getFontMap().find(SMALL_FONT_ID);
+  const auto fontIt = renderer.getFontMap().find(font);
   if (fontIt != renderer.getFontMap().end()) {
-    if (const auto glyph = fontIt->second.getGlyph('0', EpdFontFamily::REGULAR)) {
+    if (const auto glyph = fontIt->second.getGlyph('0', style)) {
       // Glyph metrics are physical pixels; rect and the ascender are logical.
       const float scale = renderer.uiScale();
       const int glyphTop = static_cast<int>(lroundf(glyph->top / scale));
       const int glyphH = static_cast<int>(lroundf(glyph->height / scale));
-      const int inkTop = renderer.getFontAscenderSize(SMALL_FONT_ID) - glyphTop;
+      const int inkTop = renderer.getFontAscenderSize(font) - glyphTop;
       y = rect.y + inkTop + (glyphH - rect.height) / 2;
     }
   }
 
   if (showPercentage) {
     const auto percentageText = std::to_string(percentage) + "%";
-    renderer.drawText(SMALL_FONT_ID, rect.x + batteryPercentSpacing + rect.width + 2, rect.y, percentageText.c_str());
+    renderer.drawText(font, rect.x + batteryPercentSpacing + rect.width + 2, rect.y, percentageText.c_str(), true,
+                      style);
   }
 
   namespace fui = freeink::ui;
@@ -1034,8 +1064,15 @@ void BaseTheme::drawSelectionActions(const GfxRenderer& renderer, const Rect rec
                                      const int firstAction) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const char* labels[] = {tr(STR_LOOKUP), tr(STR_CLIP), tr(STR_BOOKMARK_OPTION)};
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  if (lyra) renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, 12, Color::Black);
   for (int i = 0; i < count; ++i) {
     const Rect button = selectionGeometry::button(rect, i, metrics.menuSpacing, count);
+    if (lyra) {
+      UITheme::drawCenteredWrappedText(renderer, button, uiScaleSpec().smallFontId, labels[firstAction + i], 2, false);
+      if (i) renderer.fillRect(button.x - metrics.menuSpacing / 2, button.y + button.height / 2, 3, 3, false);
+      continue;
+    }
     renderer.fillRoundedRect(button.x, button.y, button.width, button.height, metrics.controlRadius, Color::White);
     renderer.drawRoundedRect(button.x, button.y, button.width, button.height, 1, metrics.controlRadius, true);
     UITheme::drawCenteredWrappedText(renderer, button, uiScaleSpec().smallFontId, labels[firstAction + i], 2, true,

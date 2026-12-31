@@ -1113,9 +1113,9 @@ void LibraryListActivity::remedy() {
 void LibraryListActivity::buildShelf(UiScreen& screen) {
   const auto a = Atelier::content(renderer, true);
   const int right = a.x + a.width, y = a.y;
-  const int top = Atelier::sectionHeader(renderer, a, headerTitle(), a.width - 116);
-  const int tabY = top - 52;
-  const int midY = (y + tabY) / 2;
+  const int tabY = Atelier::sectionHeader(renderer, a, headerTitle(), a.width - 116);
+  const int top = tabY + 68;
+  const int midY = y + 38;
   screen.frame().hit({int16_t(a.x - 8), int16_t(y), int16_t(a.width - 104), int16_t(tabY - y)}, ACTION_BACK, 0,
                      fui::InputTouch | fui::InputLongPress);
   auto hit = [&](int x, int top, int width, int height, fui::ActionId action, int value = 0) {
@@ -1135,10 +1135,12 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
         Atelier::headingFont(renderer, tabLabel(i)) == ATELIER_SERIF_FONT_ID ? ATELIER_TITLE_FONT_ID : UI_10_FONT_ID;
     const auto name = renderer.truncatedText(font, tabLabel(i), slot - 16);
     const int width = renderer.getTextWidth(font, name.c_str());
-    const int x = left + (i == 0 ? 8 : (slot - width) / 2);
-    renderer.drawText(font, x, tabY + 2, name.c_str());
+    const int x = left + (slot - width) / 2;
+    const bool active = i == activeTab();
+    if (active) renderer.fillRoundedRect(left + 3, tabY + 12, slot - 6, 44, 22, Color::Black);
+    renderer.drawText(font, x, tabY + 15, name.c_str(), !active);
     hit(left, tabY, slot, top - tabY, ACTION_TAB, i);
-    if (i == activeTab()) renderer.fillRect(x - 8, top - 13, width + 16, tabsFocused() ? 5 : 2);
+    if (active && tabsFocused() && !mappedInput.hasTouch()) renderer.fillRect(x, top - 7, width, 3);
   }
   const int bottom = a.y + a.height - (showPosition() ? 32 : 0);
   screen.setContentMarginFromScreen({int16_t(top), 0, int16_t(renderer.getScreenHeight() - bottom), 0});
@@ -1149,11 +1151,13 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
                           : !query.empty() ? tr(STR_LIBRARY_NO_RESULTS)
                           : openedOnly()   ? tr(STR_LIBRARY_NO_OPENED)
                                            : tr(STR_LIBRARY_EMPTY);
-    renderer.drawCenteredText(UI_10_FONT_ID, mid - 62, message);
+    UITheme::drawCenteredWrappedText(renderer, Rect{a.x, mid - 120, a.width, 108}, UI_12_FONT_ID, message, 3);
     const char* action = offline ? tr(STR_RETRY) : query.empty() ? tr(STR_BROWSE_FILES) : tr(STR_CLEAR_SEARCH);
-    renderer.drawRoundedRect(a.x, mid - 26, a.width, 56, 2, 10, true);
-    renderer.drawCenteredText(UI_10_FONT_ID, mid - 13, action);
-    hit(a.x, mid - 26, a.width, 56, ACTION_BACK, 1);
+    const int buttonY = bottom - 62;
+    const int waves = std::min(128, buttonY - mid);
+    if (waves > 0) Atelier::sectionWaves(renderer, Rect{a.x, buttonY - waves - 6, a.width, waves});
+    Atelier::primaryButton(renderer, Rect{a.x, buttonY, a.width, 56}, action);
+    hit(a.x, buttonY, a.width, 56, ACTION_BACK, 1);
     return;
   }
   if (groupsCollapsed) return buildRows(screen);
@@ -1162,8 +1166,8 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   props.rowGap = 0;
-  props.rowHeight = std::clamp((bottom - top) / 4, 132, 152);
-  props.rowInset = LyraMetrics::values.contentSidePadding;
+  props.rowHeight = std::clamp((bottom - top) / 3, 132, 176);
+  props.rowInset = a.x;
   syncTabListViewport(screen, props);
   props.partialTrailingRow = false;
   props.rowProvider = [](void*, uint16_t entry, fui::ListItem& row) {
@@ -1209,6 +1213,7 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
     const int rowY = top + i * props.rowHeight;
     const int width = a.width - (props.reveal && props.reveal->index == first + i ? props.reveal->width : 0);
     renderer.fillRect(a.x, rowY, width, props.rowHeight, false);
+    if (i) renderer.fillRect(a.x, rowY, width, 1, Color::DarkGray);
     if (first + i == props.selectedIndex) renderer.drawRoundedRect(a.x, rowY, width, props.rowHeight - 2, 3, 9, true);
     const auto& path = winPaths[i];
     const int height = props.rowHeight - 14;
@@ -1220,7 +1225,7 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
     const auto pos = path.empty() ? BookProgress{} : savedBookProgress(path, found == books.end());
     std::string thumb;
     if (found != books.end() && !found->coverBmpPath.empty()) {
-      thumb = UITheme::getCoverThumbPath(found->coverBmpPath, std::min(a.width * 4 / 5, (a.height - 84) * 2 / 3));
+      thumb = UITheme::getCoverThumbPath(found->coverBmpPath, Atelier::homeCoverHeight(renderer));
     }
     const char* title = winTitles[i].c_str();
     Atelier::cover(renderer, Rect{a.x + 5, rowY + 7, coverWidth, height}, thumb, title);

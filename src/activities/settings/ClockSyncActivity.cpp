@@ -13,6 +13,7 @@
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 
 void ClockSyncActivity::onEnter() {
@@ -110,12 +111,17 @@ void ClockSyncActivity::render(RenderLock&&) {
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_CLOCK_SYNC));
 
   const int midY = pageHeight / 2;
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) Atelier::footerWaves(renderer);
 
   switch (state) {
     case SYNCING:
       renderer.drawCenteredText(UI_12_FONT_ID, midY, tr(STR_CLOCK_SYNCING));
       break;
     case SUCCESS: {
+      if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+        renderer.drawLine(pageWidth / 2 - 30, midY - 92, pageWidth / 2 - 8, midY - 70, 5, true);
+        renderer.drawLine(pageWidth / 2 - 8, midY - 70, pageWidth / 2 + 30, midY - 112, 5, true);
+      }
       renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_CLOCK_SYNC_OK), true, EpdFontFamily::BOLD);
       if (syncedTime[0] != '\0') {
         // Sized for the label in any language: STR_CURRENT_TIME is 26 bytes in

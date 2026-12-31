@@ -15,6 +15,8 @@
 #include "WifiCredentialStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 #include "util/PluginEvents.h"
 
@@ -33,6 +35,7 @@ void WifiSelectionActivity::onRowEvent(const fui::ActionEvent& event, void* user
   auto* self = static_cast<WifiSelectionActivity*>(user);
   if (self->state != WifiSelectionState::NETWORK_LIST) return;
   if (event.value < 0 || event.value >= static_cast<int16_t>(self->networks.size())) return;
+  self->keyFocus = false;
   self->selectedNetworkIndex = static_cast<size_t>(event.value);
   // Long-press a saved network to forget it (mirrors the Left-button hold in loop()).
   if (event.longPress) {
@@ -99,6 +102,7 @@ void WifiSelectionActivity::onEnter() {
   }
   cachedMacAddress = std::string(macStr);
 
+  keyFocus = false;
   listNav.reset();
   resetUi();
   app.on(ACTION_ROW, &WifiSelectionActivity::onRowEvent, this);
@@ -148,6 +152,7 @@ void WifiSelectionActivity::onExit() {
 void WifiSelectionActivity::startWifiScan(const bool autoScan) {
   autoConnecting = autoScan;
   manualNetworkListRequested = false;
+  keyFocus = false;
   listNav.reset();
   state = WifiSelectionState::SCANNING;
   networks.clear();
@@ -279,6 +284,8 @@ void WifiSelectionActivity::rebuildNetworkRowItems() {
                            getSignalStrengthIndicator(network.rssi);
     }
     fui::ListItem item;
+    if (SETTINGS.uiTheme == CrossPointSettings::LYRA && !network.isHiddenPlaceholder)
+      item.icon = listIconFor(UIIcon::Wifi, 32);
     item.label = network.isHiddenPlaceholder ? tr(STR_ADD_HIDDEN_NETWORK) : network.ssid.c_str();
     if (!networkStatuses[i].empty()) item.value = networkStatuses[i].c_str();
     item.actionValue = static_cast<int16_t>(i);
@@ -726,16 +733,19 @@ void WifiSelectionActivity::loop() {
       // navigation pulls the view back to it.
       const auto swipe = mappedInput.wasSwipe();
       if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-        const int delta = swipe == MappedInputManager::SwipeDir::Up ? listNav.visibleRows : -listNav.visibleRows;
-        if (listNav.scrollBy(delta, static_cast<int>(networks.size()))) requestUpdate();
+        const int delta =
+            swipe == MappedInputManager::SwipeDir::Up ? listNav.inputPageRows() : -listNav.inputPageRows();
+        keyFocus = false;
+        listNav.requestScroll(delta);
+        requestUpdate();
         return;
       }
     }
 
     const auto moveSelection = [this](const int index) {
       selectedNetworkIndex = static_cast<size_t>(index);
-      listNav.selected = index;
-      listNav.follow(static_cast<int>(networks.size()));
+      keyFocus = true;
+      listNav.requestSelection(index);
       requestUpdate();
     };
     buttonNavigator.onNext(
@@ -866,10 +876,23 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
   // just the short status glyphs, so skip the balanced 60%-band wrap cap.
   props.labelText = screen.theme().bodyText;
   props.labelText.maxLines = 2;
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    props.labelText.bold = true;
+    props.rowHeight = 82;
+    props.rowGap = 0;
+    props.textGap = 20;
+    props.valueText = screen.theme().smallText;
+    props.valueText.bold = true;
+  }
   props.balanceWrappedLabelWithValue = false;
   listNav.selected = static_cast<int>(selectedNetworkIndex);
-  props.partialTrailingRow = true;
+  props.partialTrailingRow = SETTINGS.uiTheme != CrossPointSettings::LYRA;
   screen.syncListViewport(listNav, props, static_cast<int>(networks.size()));
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA && mappedInput.hasTouch() && !keyFocus) {
+    props.rowStyles.selected = props.rowStyles.normal;
+    props.rowStyles.focused = props.rowStyles.normal;
+    props.rowStyles.explicitlySet = true;
+  }
   screen.list(props);
 }
 
@@ -975,6 +998,7 @@ void WifiSelectionActivity::renderConnected(const Rect* screen, const ThemeMetri
 }
 
 void WifiSelectionActivity::renderConnectionFailed(const Rect* screen, const ThemeMetrics* metrics) const {
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) Atelier::footerWaves(renderer);
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = screen->y + (screen->height - height * 2) / 2;
 

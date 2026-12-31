@@ -30,6 +30,10 @@ namespace {
 constexpr unsigned long GO_HOME_MS = 1000;
 constexpr size_t NAME_BUFFER_SIZE = 500;
 
+EpdFontFamily::Style fileListStyle() {
+  return SETTINGS.uiTheme == CrossPointSettings::LYRA ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+}
+
 std::string getBookCachePath(const std::string& path) {
   const char* prefix = nullptr;
   if (FsHelpers::hasReflowableBookExtension(path)) {
@@ -201,7 +205,7 @@ void FileBrowserActivity::prewarmRowGlyphs(const int start) {
         }
         return c->self->basepath.c_str();
       },
-      &prewarmCtx, static_cast<uint32_t>(count) + 1);
+      &prewarmCtx, static_cast<uint32_t>(count) + 1, fileListStyle());
 }
 
 void FileBrowserActivity::onEnter() {
@@ -619,35 +623,38 @@ std::string getFileExtension(const std::string& filename) {
 
 void FileBrowserActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA && mode == Mode::Books;
+  screen.setContentMarginFromScreen(lyra ? sectionMargin(tr(STR_FILE_SECTION)) : fullWidthContentMargin());
 
-  // Full path band at the bottom: separator on top, left-truncated so the
-  // deepest directory stays visible.
+  // Lyra shows the path above the rows. Keep the deepest directory visible.
   {
-    const int pathLineHeight = renderer.getLineHeight(SMALL_FONT_ID);
-    const fui::Rect band = screen.takeBottom(static_cast<int16_t>(pathLineHeight + metrics.verticalSpacing));
-    screen.target().fill(fui::Rect{band.x, band.y, band.width, 3}, fui::Paint::solid(fui::Color::Black));
+    const int pathFont = SETTINGS.uiTheme == CrossPointSettings::LYRA ? uiScaleSpec().smallFontId : SMALL_FONT_ID;
+    const auto style = fileListStyle();
+    const int pathLineHeight = renderer.getLineHeight(pathFont);
+    const fui::Rect band = lyra ? screen.takeTop(pathLineHeight + 24)
+                                : screen.takeBottom(static_cast<int16_t>(pathLineHeight + metrics.verticalSpacing));
+    if (!lyra) screen.target().fill(fui::Rect{band.x, band.y, band.width, 3}, fui::Paint::solid(fui::Color::Black));
     const int pathY =
         band.y + metrics.verticalSpacing / 2 + (band.height - metrics.verticalSpacing / 2 - pathLineHeight) / 2;
     const int pathMaxWidth = band.width - metrics.contentSidePadding * 2;
-    const char* pathStr = basepath.c_str();
+    const char* pathStr = lyra && basepath == "/" ? tr(STR_SD_CARD) : basepath.c_str();
     const char* pathDisplay = pathStr;
     char leftTruncBuf[256];
-    if (renderer.getTextWidth(SMALL_FONT_ID, pathStr) > pathMaxWidth) {
+    if (renderer.getTextWidth(pathFont, pathStr, style) > pathMaxWidth) {
       const char ellipsis[] = "\xe2\x80\xa6";  // UTF-8 ellipsis (…)
-      const int ellipsisWidth = renderer.getTextWidth(SMALL_FONT_ID, ellipsis);
+      const int ellipsisWidth = renderer.getTextWidth(pathFont, ellipsis, style);
       const int available = pathMaxWidth - ellipsisWidth;
       // Walk forward from the start until the suffix fits, skipping UTF-8 continuation bytes
       const char* p = pathStr;
       while (*p) {
-        if (renderer.getTextWidth(SMALL_FONT_ID, p) <= available) break;
+        if (renderer.getTextWidth(pathFont, p, style) <= available) break;
         ++p;
         while (*p && (static_cast<unsigned char>(*p) & 0xC0) == 0x80) ++p;
       }
       snprintf(leftTruncBuf, sizeof(leftTruncBuf), "%s%s", ellipsis, p);
       pathDisplay = leftTruncBuf;
     }
-    renderer.drawText(SMALL_FONT_ID, band.x + metrics.contentSidePadding, pathY, pathDisplay);
+    renderer.drawText(pathFont, band.x + metrics.contentSidePadding, pathY, pathDisplay, true, style);
   }
 
   if (files.empty()) {
@@ -684,6 +691,7 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
 }
 
 void FileBrowserActivity::drawChrome() {
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA && mode == Mode::Books) return;
   const auto pageWidth = renderer.getScreenWidth();
   const auto& metrics = UITheme::getInstance().getMetrics();
 

@@ -10,6 +10,7 @@
 
 #include "components/UITheme.h"
 #include "components/UiSliderDialog.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -226,6 +227,8 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
   snprintf(readout, sizeof(readout), "%d%%", percent);
   uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, NOTOSANS_18_FONT_ID);
 
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  if (lyra) Atelier::dim(renderer);
   auto& dialogProps = sliderDialogChrome(screen, tr(STR_GO_TO_PERCENT), readout);
 
   const int16_t width =
@@ -250,13 +253,13 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
   key.inputMask = touch ? fui::InputTouch : fui::InputNone;
   key.text = theme.bodyText;
   key.styles = fui::defaultKeyStyles();
-  key.radius = 3;
+  key.radius = lyra ? cellHeight / 2 : 3;
   key.minTouchSize = std::min({theme.minTouchSize, cellWidth, cellHeight});
   for (int i = 0; i < kRows * kColumns; ++i) {
     key.value = kKeys[i];
     key.label = key.value == kDelete ? nullptr : key.value == kOk ? ok : digits[key.value];
     key.icon = key.value == kDelete ? fui::lucideDeleteIcon28() : fui::BitmapRef{};
-    key.state = i == keypadFocus ? fui::StateSelected : fui::StateNormal;
+    key.state = (i == keypadFocus || (lyra && touch && key.value == kOk)) ? fui::StateSelected : fui::StateNormal;
     const auto x = static_cast<int16_t>(area.x + (i % kColumns) * (cellWidth + gap));
     const auto y = static_cast<int16_t>(area.y + (i / kColumns) * (cellHeight + gap));
     fui::button(screen.frame(), {x, y, cellWidth, cellHeight}, key);

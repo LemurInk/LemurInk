@@ -5,12 +5,14 @@
 #include <Logging.h>
 #include <WiFi.h>
 
+#include "CrossPointSettings.h"
 #include "KOReaderCredentialStore.h"
 #include "KOReaderSyncClient.h"
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 #include "network/WifiPowerSaveGuard.h"
 
@@ -46,8 +48,9 @@ void KOReaderAuthActivity::performAuthentication() {
       statusMessage = mode == Mode::SIGN_UP ? tr(STR_ACCOUNT_CREATED) : tr(STR_AUTH_SUCCESS);
     } else {
       state = FAILED;
-      errorMessage =
-          result == KOReaderSyncClient::USER_EXISTS ? tr(STR_USERNAME_TAKEN) : KOReaderSyncClient::errorString(result);
+      errorMessage = result == KOReaderSyncClient::USER_EXISTS     ? tr(STR_USERNAME_TAKEN)
+                     : result == KOReaderSyncClient::NETWORK_ERROR ? tr(STR_CONNECTION_FAILED)
+                                                                   : KOReaderSyncClient::errorString(result);
     }
   }
   requestUpdate();
@@ -88,6 +91,7 @@ void KOReaderAuthActivity::render(RenderLock&&) {
                  mode == Mode::SIGN_UP ? tr(STR_SIGN_UP) : tr(STR_KOREADER_AUTH));
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = (pageHeight - height) / 2;
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) Atelier::footerWaves(renderer);
 
   if (state == AUTHENTICATING) {
     renderer.drawCenteredText(UI_10_FONT_ID, top, statusMessage.c_str());

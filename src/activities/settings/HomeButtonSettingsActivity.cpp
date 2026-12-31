@@ -31,7 +31,10 @@ void HomeButtonSettingsActivity::render(RenderLock&& lock) {
 }
 
 void HomeButtonSettingsActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  auto margin = lyra ? safeAreaContentMargin(renderer) : fullWidthContentMargin();
+  if (lyra && renderer.getScreenHeight() >= 700) margin.top += 17;
+  screen.setContentMarginFromScreen(margin);
   for (int i = 0; i < listCount(); ++i) {
     rows[i].label = I18N.get(gestures.gestureLabels[i]);
     rows[i].actionValue = static_cast<int16_t>(i);

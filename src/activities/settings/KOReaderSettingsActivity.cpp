@@ -54,7 +54,9 @@ KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, Mapped
 
 int KOReaderSettingsActivity::listCount() const { return MENU_ITEMS; }
 
-const char* KOReaderSettingsActivity::headerTitle() const { return tr(STR_KOREADER_SYNC); }
+const char* KOReaderSettingsActivity::headerTitle() const {
+  return SETTINGS.uiTheme == CrossPointSettings::LYRA ? tr(STR_SYNC_ACCOUNT) : tr(STR_KOREADER_SYNC);
+}
 
 bool KOReaderSettingsActivity::handleCustomInput() {
   return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
@@ -163,7 +165,8 @@ void KOReaderSettingsActivity::activateIndex(const int index) {
 }
 
 void KOReaderSettingsActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? safeAreaContentMargin(renderer)
+                                                                                 : fullWidthContentMargin());
 
   // rowItems_'s labels/actionValue were set once in the constructor; only the
   // live value text needs refreshing here, by assigning into the existing

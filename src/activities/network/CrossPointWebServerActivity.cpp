@@ -522,8 +522,8 @@ void CrossPointWebServerActivity::renderServerRunning() const {
     // Show IP address as fallback
     renderer.drawText(UI_10_FONT_ID, metrics.contentSidePadding + QR_CODE_WIDTH + metrics.verticalSpacing, startY + 80,
                       hostnameUrl.c_str());
-    renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding + QR_CODE_WIDTH + metrics.verticalSpacing, startY + 100,
-                      ipUrl.c_str());
+    renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding + QR_CODE_WIDTH + metrics.verticalSpacing,
+                      startY + 80 + height10 + 5, ipUrl.c_str());
   } else {
     startY += metrics.verticalSpacing * 2;
 
@@ -536,9 +536,12 @@ void CrossPointWebServerActivity::renderServerRunning() const {
 
     // Show QR code for URL
     std::string webInfo = "http://" + connectedIP + "/";
-    const Rect qrBounds((pageWidth - QR_CODE_WIDTH) / 2, startY, QR_CODE_WIDTH, QR_CODE_HEIGHT);
+    const int size = SETTINGS.uiTheme == CrossPointSettings::LYRA
+                         ? std::clamp(renderer.getScreenHeight() - startY - 150, QR_CODE_HEIGHT, 300)
+                         : QR_CODE_HEIGHT;
+    const Rect qrBounds((pageWidth - size) / 2, startY, size, size);
     QrUtils::drawQrCode(renderer, qrBounds, webInfo);
-    startY += QR_CODE_HEIGHT + metrics.verticalSpacing * 2;
+    startY += size + metrics.verticalSpacing * 2;
 
     // Show web server URL prominently
     renderer.drawCenteredText(UI_10_FONT_ID, startY, webInfo.c_str(), true);

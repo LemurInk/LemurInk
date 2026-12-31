@@ -12,10 +12,13 @@
 
 #include <cstdio>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "PocketInk.h"
 #include "activities/RenderLock.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
+#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
@@ -136,7 +139,7 @@ const char* touchControllerName(const BoardConfig::TouchController c) {
 AboutActivity::AboutActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : UiListActivity("About", renderer, mappedInput) {}
 
-const char* AboutActivity::headerTitle() const { return "About"; }
+const char* AboutActivity::headerTitle() const { return tr(STR_ABOUT); }
 
 void AboutActivity::onEnter() {
   UiListActivity::onEnter();
@@ -206,7 +209,15 @@ void AboutActivity::onEnter() {
 }
 
 void AboutActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  auto margin = lyra ? safeAreaContentMargin(renderer) : fullWidthContentMargin();
+  if (lyra) {
+    const auto a = Atelier::content(renderer, true);
+    Atelier::wordmark(renderer, a.x, margin.top + 46, 232);
+    Atelier::sectionWaves(renderer, Rect{a.x + 242, margin.top + 4, a.width - 242, 82});
+    margin.top += 100;
+  }
+  screen.setContentMarginFromScreen(margin);
 
   for (int i = 0; i < ITEM_COUNT; i++) {
     rowItems_[i].value = rowValues_[i].c_str();

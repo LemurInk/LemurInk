@@ -105,6 +105,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   // option lists depend on the SD font registry), so the generic loop skips them.
   doc["fontFamily"] = STORED_NOTOSANS;
   doc["fontSize"] = fontPointSize;
+  doc["textWeight"] = textWeight;
   doc["paragraphIndentSpaces"] = paragraphIndentSpaces;
   // SD card font family name — not in SettingsList, save manually
   if (sdFontFamilyName[0] != '\0') {
@@ -231,6 +232,8 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
     needsResave = true;
   }
 
+  const auto weight = doc["textWeight"];
+  textWeight = weight.is<uint8_t>() && weight.as<uint8_t>() <= 2 ? weight.as<uint8_t>() : 0;
   const auto indentSpaces = doc["paragraphIndentSpaces"];
   const bool hasSavedWidth = indentSpaces.is<int>();
   const int savedWidth = hasSavedWidth ? indentSpaces.as<int>() : 0;

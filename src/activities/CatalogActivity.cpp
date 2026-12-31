@@ -7,12 +7,14 @@
 #include <Memory.h>
 #include <WiFi.h>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/CatalogScreens.h"
 #include "components/icons/search32.h"
+#include "components/themes/lyra/LyraTheme.h"
 
 void CatalogActivity::onEnter() {
   UiListActivity::onEnter();
@@ -242,6 +244,11 @@ void CatalogActivity::screenHeader(UiScreen& screen, const char* title) {
     return;
   }
   const bool search = state == State::BROWSING && hasSearch();
+  if (!search && SETTINGS.uiTheme == CrossPointSettings::LYRA &&
+      (state == State::BROWSING || state == State::PLUGIN_PICKER || state == State::LIST_PICKER)) {
+    screen.setContentMarginFromScreen(sectionMargin(title));
+    return;
+  }
   CatalogHeaderButton searchButton;
   if (search) searchButton = {freeink::ui::bitmapFromIcon(icon_search_32), ACTION_SEARCH};
   catalogScreenHeader(screen, renderer, title, searchButton);
@@ -254,6 +261,7 @@ bool CatalogActivity::buildStatusScreen(UiScreen& screen, const bool boldError, 
                             ACTION_CANCEL);
       break;
     case State::ERROR:
+      if (SETTINGS.uiTheme == CrossPointSettings::LYRA) Atelier::footerWaves(renderer);
 #if FREEINK_CAP_TOUCH
       if (mappedInput.hasTouch()) {
         catalogCenteredBlock(screen, {{tr(STR_ERROR_MSG), boldError}, {errorMessage.c_str()}, {tr(STR_TAP_TO_RETRY)}});

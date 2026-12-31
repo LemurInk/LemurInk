@@ -1386,7 +1386,7 @@ static auto textLayoutSignature(uint16_t width, uint16_t height) {
 
 void EpubReaderActivity::openTextSettings(const bool reopenMenu) {
   auto panel = makeUniqueNoThrow<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(), readingSample(),
-                                                       epub->getTitle().c_str());
+                                                       epub->getTitle().c_str(), epub->getAuthor().c_str());
   if (!panel) {
     requestUpdate();
     return;
@@ -2327,8 +2327,20 @@ void EpubReaderActivity::renderBook() {
     ScreenshotUtil::takeScreenshot(renderer);
   }
 
+  const auto notice = [&](const char* text) {
+    if (SETTINGS.uiTheme != CrossPointSettings::LYRA) {
+      GUI.drawPopup(renderer, text);
+      return;
+    }
+    const auto area = Atelier::content(renderer, true);
+    const int width =
+        std::min(area.width, std::max(300, renderer.getTextWidth(UI_10_FONT_ID, text, EpdFontFamily::BOLD) + 64));
+    Atelier::primaryButton(renderer, Rect{area.x + (area.width - width) / 2, area.y + area.height - 120, width, 58},
+                           text);
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  };
   if (showBookmarkMessage) {
-    GUI.drawPopup(renderer, bookmarkRemoved ? tr(STR_BOOKMARK_REMOVED) : tr(STR_BOOKMARK_ADDED));
+    notice(bookmarkRemoved ? tr(STR_BOOKMARK_REMOVED) : tr(STR_BOOKMARK_ADDED));
   }
 
   if (showDictionaryMessage) {
@@ -2345,7 +2357,7 @@ void EpubReaderActivity::renderBook() {
   }
 
   if (showClippingMessage) {
-    GUI.drawPopup(renderer, I18N.get(clippingMessage));
+    notice(I18N.get(clippingMessage));
   }
 
   pageBufferStale = false;  // the page is back in the framebuffer
@@ -2544,7 +2556,10 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   };
 
   if (pageHasImagesNeedingDecode) {
-    page->renderWithImagePlaceholders(renderer, fontId, orientedMarginLeft, orientedMarginTop);
+    {
+      const GfxRenderer::GlyphWeightScope weight(renderer, SETTINGS.textWeight);
+      page->renderWithImagePlaceholders(renderer, fontId, orientedMarginLeft, orientedMarginTop);
+    }
     renderStatusBar();
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     renderer.clearScreen();
@@ -3074,7 +3089,8 @@ void EpubReaderActivity::renderStatusBar() const {
       title.clear();
     }
     Atelier::status(renderer, title.c_str(), true);
-    if (currentPageBookmarked) renderer.drawIcon(BookmarkIcon, a.x + 84, a.y - Atelier::STATUS, 32);
+    if (currentPageBookmarked)
+      renderer.drawIcon(BookmarkIcon, title.empty() ? a.x + a.width - 32 : a.x + 84, a.y - Atelier::STATUS, 32);
     const int y = a.y + a.height - Atelier::STATUS;
     int right = a.x + a.width;
     char label[48];

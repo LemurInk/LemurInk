@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cassert>
 
+#include "CrossPointSettings.h"
 #include "Epub/Section.h"
 #include "EpubReaderUtils.h"
 #include "KOReaderCredentialStore.h"
@@ -22,6 +23,7 @@
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"  // list icons for the compare rows
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 #include "network/WifiPowerSaveGuard.h"
 #include "sync/SyncEngine.h"
@@ -456,6 +458,7 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
   // supplies its own theme side padding, and the raw comparison text is indented
   // to line up with the list rows below (see labelIndent).
   screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
+  const bool spacious = SETTINGS.uiTheme == CrossPointSettings::LYRA && screen.body().height >= 510;
 
   if (state == SHOWING_RESULT) {
     // Chapter names (remote requires the lazily-loaded Epub; local was
@@ -508,17 +511,24 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
       textLine(text, detailStyle, detailH, detailIndent, screen.theme().spaceXs);
     };
 
+    const auto progressBar = [&](float fraction) {
+      if (!spacious || !(fraction >= 0 && fraction <= 1)) return;
+      const auto band = screen.takeTop(8, screen.theme().spaceMd);
+      Atelier::progress(renderer, Rect{band.x + detailIndent, band.y, band.width - 2 * detailIndent, 8},
+                        static_cast<int>(fraction * 100 + 0.5f));
+    };
     labelLine(tr(STR_REMOTE_LABEL));
     detailLine(remoteChapter.c_str());
     detailLine(remoteVal);
+    progressBar(remoteProgress.percentage);
     if (deviceStr[0] != '\0') detailLine(deviceStr);
     screen.spacer(screen.theme().spaceLg);
     labelLine(tr(STR_LOCAL_LABEL));
     detailLine(localChapter);
     detailLine(localVal);
+    progressBar(localProgress.percentage);
 
-    // Two themed action rows flowing directly below the labels (not anchored to
-    // the bottom). Rendered through the list component so they inherit the
+    // Both actions use the list component so they inherit the
     // active theme's row radius, insets, and selection style, matching every
     // other selectable list in the UI. Apply Remote pulls (download), Upload
     // Local pushes (upload); the selected row highlights for physical-button
@@ -551,12 +561,17 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     // labels above are indented to match this content-left.
     const auto actionsBand =
         static_cast<int16_t>(actionRowHeight * 2 + screen.theme().listRowGap + screen.theme().spaceSm);
-    screen.list(actionProps, actionsBand);
+    screen.list(actionProps, actionsBand, spacious ? fui::LayoutAnchor::Bottom : fui::LayoutAnchor::Top);
     return;
   }
 
   if (state == NO_REMOTE_PROGRESS || state == SYNC_FAILED) {
     const bool retry = state == SYNC_FAILED;
+    if (spacious) {
+      const auto body = screen.body();
+      Atelier::sectionWaves(renderer, Rect{0, body.bottom() - 240, renderer.getScreenWidth(), 130});
+      screen.spacer(110);
+    }
     auto centered = screen.theme().bodyText;
     centered.align = fui::TextAlign::Center;
     auto centeredBold = centered;
@@ -586,7 +601,13 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
       actionProps.rowHeight = actionRowHeight;
     }
     const auto actionsBand = static_cast<int16_t>(actionRowHeight + screen.theme().spaceMd);
-    screen.list(actionProps, actionsBand, fui::LayoutAnchor::Bottom);
+    if (spacious) {
+      const auto slot = screen.takeBottom(actionsBand);
+      screen.frame().hit(slot, ACTION_ROW, 0, fui::InputTouch);
+      Atelier::primaryButton(renderer, Rect{slot.x, slot.y, slot.width, actionRowHeight}, action.label);
+    } else {
+      screen.list(actionProps, actionsBand, fui::LayoutAnchor::Bottom);
+    }
   }
 }
 

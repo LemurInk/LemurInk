@@ -24,6 +24,7 @@
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
 
@@ -715,7 +716,7 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
       family.hasUpdate = false;
       RenderLock lock(*this);
       state_ = ERROR;
-      errorMessage_ = std::string("Download failed: ") + str(file.name);
+      errorMessage_ = std::string(tr(STR_DOWNLOAD_FAILED)) + ": " + str(file.name);
       return;
     }
 
@@ -855,7 +856,8 @@ void FontDownloadActivity::activateSelected() {
 }
 
 void FontDownloadActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? safeAreaContentMargin(renderer)
+                                                                                 : fullWidthContentMargin());
 
   if (state_ == FAMILY_LIST && filteredIndices_.empty()) {
     screen.centeredText(tr(STR_NO_FONTS_AVAILABLE), screen.theme().bodyText);
@@ -1090,7 +1092,14 @@ void FontDownloadActivity::render(RenderLock&& lock) {
     renderer.drawCenteredText(UI_10_FONT_ID, centerY - lineHeight, tr(STR_FONT_INSTALL_FAILED), true,
                               EpdFontFamily::BOLD);
     if (!errorMessage_.empty()) {
-      renderer.drawCenteredText(UI_10_FONT_ID, centerY + metrics.verticalSpacing, errorMessage_.c_str());
+      UITheme::drawCenteredWrappedText(renderer, Rect{24, centerY, pageWidth - 48, 3 * lineHeight}, UI_10_FONT_ID,
+                                       errorMessage_.c_str(), 3);
+    }
+    if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+      const auto a = Atelier::content(renderer, true);
+      const int y = a.y + a.height - 58;
+      Atelier::sectionWaves(renderer, Rect{a.x, y - a.height / 6, a.width, a.height / 6});
+      Atelier::primaryButton(renderer, Rect{a.x, y, a.width, 56}, tr(STR_RETRY));
     }
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_RETRY), "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

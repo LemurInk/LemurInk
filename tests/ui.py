@@ -45,35 +45,50 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
                 subprocess.run([exe], cwd=work, env=env, timeout=32, stdout=log,
                                stderr=subprocess.STDOUT, check=True)
         text = logfile.read_text()
-        for word in (expected if absent else ["SCREEN: PocketInk", *expected]):
+        for word in (expected if absent else ["Starting PocketInk version", "SCREEN: " + ("Uruchamianie" if language == "PL" else "BOOTING") + " | ", *expected]):
             assert word in text, (folder, word)
         for activity in set(w for w in expected if w.startswith("Entering activity:")):
             assert text.count(activity+"\n") == expected.count(activity), (folder, activity)
         if name in ("ok","cancel","retry"):
             assert (cache/"sync-receipt.json").exists()==(name=="ok")
             assert "Fetching remote progress" in text
+        if name == "weight":
+            assert json.loads((cache / "settings.json").read_text())["textWeight"] == 2
         if name=="agreement":
             assert json.loads((cache/"koreader.json").read_text())["syncOnSleep"]
         if name=="routes":
-            version=text.split("SCREEN: PocketInk | ",1)[1].split(" | ")[1].splitlines()[0]
+            version=text.split("Starting PocketInk version ",1)[1].splitlines()[0]
             assert version in text.split("Entering activity: SettingsList")[1]
         digests = []
         for shot in shots:
             im = Image.open(Path(work) / (shot + ".bmp")).convert("L")
             assert im.size == tuple(d["resolution"][::1 if orientation % 2 else -1])
             assert im.getextrema() == (0, 255), shot
+            if key == "eego" and name == "system" and shot == "rows":
+                # System has seven 72 px rows. The touch cursor must not shade the first one.
+                for y in range(215, 576, 72):
+                    assert 230 <= im.crop((30, y, 515, y+1)).histogram()[0] <= 245
+                assert im.crop((200, 154, 410, 208)).getextrema() == (255, 255)
+                assert 100 < im.crop((480, 300, 525, 345)).histogram()[0] < 250
+                assert im.crop((480, 370, 525, 414)).histogram()[0] > 550
+                assert im.crop((30, 580, 240, 650)).histogram()[0] > 800
+            if key == "x4" and name == "focus" and shot == "settings":
+                for x in (40, 136, 252, 348):
+                    # Every physical key needs a legible label on a cleared background.
+                    assert 30 < im.crop((x, 760, x + 92, 800)).histogram()[0] < 1840
             if key == "eego" and name == "focus" and shot == "start":
-                # Continue stands alone on the left. Library and Settings share the right half.
-                for x in (87, 339, 465):
+                # Read, Library and Settings have equal targets and gaps between their icons.
+                for x in (108, 276, 444):
                     assert im.crop((x - 16, 676, x + 16, 708)).histogram()[0] > 100
-                assert im.crop((150, 660, 276, 760)).getextrema() == (255, 255)
+                for x in (192, 360):
+                    assert im.crop((x - 35, 665, x + 35, 710)).getextrema() == (255, 255)
             if key == "eego" and name in ("library", "routes") and shot != "display":
                 # The wave band ends above the list. Neither a blank nor a solid fill is valid.
-                assert 500 < im.crop((350, 168, 510, 186)).histogram()[0] < 950
+                assert 1030 < im.crop((350, 168, 510, 186)).histogram()[0] < 1130
                 if name == "library":
-                    assert 300 < im.crop((58, 280, 145, 320)).histogram()[0] < 700
+                    assert 550 < im.crop((58, 348, 145, 390)).histogram()[0] < 750
                 else:
-                    for y in range(384, 685, 75):
+                    for y in range(390, 683, 73):
                         assert im.crop((60, y, 490, y + 1)).histogram()[0] >= 200
             if name == "routes" and shot == "display" and key == "eego":
                 # Display keeps the same inset status rule as the Settings landing page.
@@ -81,7 +96,11 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
                 assert im.getpixel((0, 56)) == 255
             im.save(folder / (shot + ".png"))
             digests.append(hashlib.sha256(im.tobytes()).hexdigest())
-        assert len(set(digests)) == len(shots)
+        # Restart must reproduce the heavy page. Time in the status bar may advance.
+        if name == "weight":
+            assert len(set(digests[:-1])) == len(shots) - 1
+        else:
+            assert len(set(digests)) == len(shots)
         print(key, language, name, "PASS", *shots)
         return digests
 
@@ -113,7 +132,7 @@ def reading(key, language):
             actions += f"{5000+1400*i}:{resume};{5700+1400*i}:{home};"
         run(key, name, actions+"12500:QUIT",
             ["Entering activity: EpubReader"]*6 + ["Entering activity: Home"]*7 +
-            [first, second, "100%", "Kontynuuj" if pl else "Continue", "Rozdz." if pl else "Ch."],
+            [first, second, "100%", "Czytaj" if pl else "Read", "Rozdz." if pl else "Ch."],
             ["first","next","home"], setup=setup, language=language)
         log = (out/key/language/name/"serial.log").read_text()
         for visit in log.split("Entering activity: EpubReader")[2:]:
@@ -134,14 +153,14 @@ def library(key, language):
     touch = key == "eego"
     enter = "450:TAP:270,700;" if touch else "350:DOWN;650:ENTER;"
     tabs = ("Ostatnie | Autorzy | Tytuły" if pl else "Recent | Authors | Titles")
-    controls = ("1200:TAP:480,96;1600:TAP:265,145;2000:TAP:265,145;2400:TAP:430,145;2800:TAP:430,145;"
+    controls = ("1200:TAP:480,96;1600:TAP:265,219;2000:TAP:265,219;2400:TAP:430,219;2800:TAP:430,219;"
                 "3400:TAP:45,82;" if touch else
                 "1200:ENTER:1150;2550:ENTER;2900:ENTER:1150;4300:ENTER;4700:ENTER:1150;6200:BACK;")
     run(key, "library", enter+"1050:SHOT:shelf.bmp;"+controls+"6750:QUIT",
         ["Entering activity: Home"]*2+["Entering activity: Library",tabs,"Unknown.epub","Żółty","CROSSPOINT TEST GENERATOR",
         "Nie rozpoczęto" if pl else "Not started"],["shelf"],setup=lambda c:books(c,TRAIN),language=language)
     run(key, "empty-library", "400:"+("TAP:155,700" if touch else "ENTER")+";1100:SHOT:empty.bmp;1450:"+
-        ("TAP:260,454" if touch else "ENTER")+";2100:QUIT",
+        ("TAP:260,730" if touch else "ENTER")+";2100:QUIT",
         ["Entering activity: Library", "Entering activity: FileBrowser"],["empty"],
         setup=lambda c:books(c,empty=True),language=language)
     if key == "x4" and pl:
@@ -158,13 +177,13 @@ def library(key, language):
         assert "…" in log and "�" not in log
     if touch:
         run(key,"search",enter+"1000:TAP:424,96;1550:TAP:252,537;1850:TAP:199,537;2200:TAP:465,720;"
-            "2700:SHOT:result.bmp;3000:TAP:230,225;3800:HOME;4600:TAP:270,700;5300:QUIT",
+            "2700:SHOT:result.bmp;3000:TAP:230,300;3800:HOME;4600:TAP:270,700;5300:QUIT",
             ["Entering activity: Library"]*2+["Entering activity: KeyboardEntry","Entering activity: EpubReader","Mara"],
             ["result"], setup=books, language=language)
         last=(out/key/language/"search/serial.log").read_text().split("Entering activity: Library")[-1]
         assert "“tr”" in last and "night train" in last, last[-300:]
         run(key,"miss",enter+"1000:TAP:424,96;1500:TAP:50,540;1800:TAP:50,540;2100:TAP:460,720;"
-            "2600:SHOT:miss.bmp;3000:TAP:270,454;3550:TAP:105,92,1300;5450:QUIT",
+            "2600:SHOT:miss.bmp;3000:TAP:270,730;3550:TAP:105,92,1300;5450:QUIT",
             ["Wyczyść wyszukiwanie" if pl else "Clear search","Wczytywanie książek" if pl else "Reading your books"],
             ["miss"],setup=books,language=language)
         assert (out/key/language/"miss/serial.log").read_text().count("[LIB] reconciled:") >= 2
@@ -196,7 +215,7 @@ def typography(key, language):
              "400:ENTER;950:ENTER;1350:UP;1750:ENTER;")
     back = "TAP:270,175" if touch else "BACK;3150:BACK"
     pl = language == "PL"
-    images = "Obrazki EPUB" if pl else "EPUB images"
+    images = "Obrazy EPUB" if pl else "EPUB images"
     spacing = "1,2×" if pl else "1.2×"
     run(key, "text", enter+"2350:SHOT:panel.bmp;2600:"+back+";3750:SHOT:page.bmp;4000:QUIT",
         ["Entering activity: TextSettings", images, "This | EPUB"],
@@ -207,11 +226,23 @@ def typography(key, language):
     assert "14 pt" in preview and spacing in preview and "5 px" in preview
 
     if touch:
+        adjust = ("400:TAP:95,700;950:SHOT:normal.bmp;1250:TAP:280,390;1650:TAP:275,720;"
+                  "2250:SHOT:light.bmp;2550:TAP:276,650;3000:SHOT:medium.bmp;3350:TAP:452,650;"
+                  "3850:SHOT:heavy.bmp;4200:TAP:270,175;4900:SHOT:changed.bmp;5200:HOME;6100:QUIT")
+        run(key, "weight", "400:TAP:95,700;1200:SHOT:restart.bmp;1500:QUIT",
+            ["Entering activity: EpubReader", "Mara"], ["normal","light","medium","heavy","changed","restart"],
+            launches=[adjust], setup=lambda c:books(c,TRAIN), language=language)
+        folder = out/key/language/"weight"
+        def ink(name, bottom):
+            with Image.open(folder/(name+".png")) as image:
+                return image.crop((45,145,505,bottom)).histogram()[0]
+        assert ink("light",275) < ink("medium",275) < ink("heavy",275)
+        assert ink("normal",650) < ink("changed",650) == ink("restart",650)
         applied = ["16 pt", "1,6×" if pl else "1.6×", "20 px", "Ramki" if pl else "Placeholder"]
         # Drag from the outer half of the thumb at the minimum size.
-        edits = (enter+"1700:TAP:107,475;2050:SWIPE:98,475,345,475,300;2650:TAP:390,556;3150:TAP:370,621;"
+        edits = (enter+"1700:TAP:107,434;2050:SWIPE:98,434,345,434,300;2650:TAP:390,506;3150:TAP:370,570;"
                  "3650:TAP:440,710;4150:SHOT:edits.bmp;4650:TAP:135,709;5200:SHOT:modes.bmp;"
-                 "5650:TAP:277,383;6150:SHOT:placeholder.bmp;6600:SWIPE:270,320,270,550,180;7400:HOME;8250:QUIT")
+                 "5650:TAP:277,383;6150:SHOT:placeholder.bmp;6600:SWIPE:270,200,270,550,180;7400:HOME;8250:QUIT")
         run(key,"type-restart",enter+"2600:TAP:70,365;3200:SHOT:tabs.bmp;"
             "3550:TAP:45,80;4150:TAP:155,360;4650:SHOT:font.bmp;4950:QUIT",
             [*applied, "This | EPUB", "Układ" if pl else "Layout"],
@@ -251,7 +282,15 @@ def settings(key, language):
         ["root","display","focus"],setup=lambda c:books(c,TRAIN),language=language)
     if touch and language == "PL":
         log = (out/key/language/"routes/serial.log").read_text()
-        assert "Czcionka interfejsu" in log and "wybudzeniu" in log
+        assert "Czcionka interfejsu" in log and "Przywróć podświetlenie" in log
+        run(key, "system", enter+"950:TAP:180,647;1500:SHOT:rows.bmp;1900:DOWN;2350:SHOT:focus.bmp;"
+            "2700:TAP:180,468;3200:SHOT:clock.bmp;3600:TAP:42,84;4150:QUIT",
+            ["Język | Polski", "Rozszerzenia plików", "O urządzeniu", "Strefa czasowa"],
+            ["rows", "focus", "clock"], setup=lambda c:books(c,TRAIN), language=language)
+        folder=out/key/language/"system"
+        with Image.open(folder/"focus.png") as focused:
+            assert focused.crop((350, 230, 450, 270)).histogram()[0] > 600
+        assert "Język | Polski" in (folder/"serial.log").read_text().split("SCREEN:")[-1]
 
 
 def sync_card(card, current=TRAIN, smart=False):
@@ -319,13 +358,13 @@ def reflow_offset():
     anchor=re.findall(r"Marker[0-9]+",before.split("Entering activity: EpubReaderMenu")[0].split("SCREEN:")[-1])[0]
     assert anchor in reflow.split("Exiting activity: TextSettings")[-1]
     panels=[line for line in after.splitlines() if "SCREEN:" in line and "Ch. " in line]
-    assert anchor in panels[-1] and "Now reading" in panels[-2]
+    assert anchor in panels[-1] and "Progress" in panels[-2]
     assert panels[-2].split("Ch. ")[1].split(" | ")[0] == panels[-1].split("Ch. ")[1].split(" | ")[0]
     assert re.findall(r"([0-9]+)%",panels[-2])[-1] == re.findall(r"([0-9]+)%",panels[-1])[-1]
 
 
 def agreement():
-    run("eego","agreement","450:SHOT:home.bmp;700:TAP:386,730;1350:SHOT:shelf.bmp;1650:TAP:45,82;"
+    run("eego","agreement","450:SHOT:home.bmp;700:TAP:275,730;1350:SHOT:shelf.bmp;1650:TAP:45,82;"
         "2250:TAP:428,700;2750:TAP:160,495;3300:SHOT:status.bmp;3600:TAP:205,630;4000:TAP:45,80;"
         "4550:TAP:45,80;5200:TAP:95,700;5900:SHOT:page.bmp;6250:QUIT",
         ["Entering activity: Home"]*3+["Entering activity: Library","Entering activity: SettingsList",
@@ -335,7 +374,7 @@ def agreement():
     assert not (folder/"http.jsonl").read_text()
     panels=[line for line in (folder/"serial.log").read_text().splitlines() if "SCREEN:" in line and "Ch. " in line]
     assert len(panels)>=3
-    for part in ["Now reading","Sync now","Mara"]:
+    for part in ["Progress","Sync now","Mara"]:
         assert any(part in line for line in panels),part
     assert len({re.search(r"Ch[.] (\d+/\d+)",line)[1] for line in panels})==1
     shelf = next(line for line in (folder/"serial.log").read_text().splitlines() if "SCREEN:" in line and "Authors" in line)
@@ -367,7 +406,7 @@ def agreement():
             ["text","status"],setup=sync_card,orientation=orientation)
     run("x4","quick-more","400:ENTER:920;1500:BACK;1810:ENTER:930;2940:BACK;3400:ENTER;4400:QUIT",
         ["Entering activity: EpubReader","Browse Files","Mara"],[],setup=lambda c:books(c,TRAIN))
-    assert (out/"x4/EN/quick-more/serial.log").read_text().count(" | More | Now reading") == 3
+    assert (out/"x4/EN/quick-more/serial.log").read_text().count(" | More | The night | train | Progress") == 3
     run("x4","quick-select","400:DOWN;650:ENTER;1150:ENTER;1320:ENTER;1490:DOWN;1640:ENTER;2600:QUIT",
         ["Entering activity: Library","Entering activity: EpubReader","Mixed Format Tests"],[],
         setup=lambda c:books(c,TRAIN))
@@ -391,11 +430,11 @@ if __name__ == "__main__":
         touch = "Touch" in DEVICES[key]["capabilities"]
         action = "TAP:0.85,0.1;1050:TAP:0.35,0.45" if touch else "ENTER:950;2100:ENTER"
         run(key, "FileBrowser", f"400:SHOT:home.bmp;650:{action};2750:SHOT:files.bmp;3000:QUIT",
-            ["PocketInk | BOOTING", "Entering activity: Home", "Entering activity: FileBrowser", "SD card", "Night Train"], ["home", "files"])
+            ["SCREEN: BOOTING | ", "Entering activity: Home", "Entering activity: FileBrowser", "SD card", "Night Train"], ["home", "files"])
         if key != "eego":
             continue
         control_center()
-        hashes = run(key, "read", "350:TAP:470,78;850:TAP:200,345;1350:TAP:200,121;2050:SHOT:first.bmp;"
+        hashes = run(key, "read", "350:TAP:470,78;850:TAP:200,345;1350:TAP:200,274;2050:SHOT:first.bmp;"
                      "2300:SWIPE:450,310,80,310,190;3100:SHOT:second.bmp;3350:QUIT",
                      ["Entering activity: EpubReader", "Mara", "Three | flashes"], ["first", "second"])
         baseline = Path("tests/a4.sha256")
@@ -404,8 +443,8 @@ if __name__ == "__main__":
         print("Page hashes", *hashes)
         run(key, "settings", "600:TAP:428,700;1100:SHOT:settings.bmp;1300:QUIT",
             ["Entering activity: SettingsList", "Import books"], ["settings"])
-        run(key, "offline", "350:TAP:470,78;850:TAP:200,490;1400:TAP:200,300;2350:SHOT:home.bmp;2600:QUIT",
+        run(key, "offline", "350:TAP:470,78;850:TAP:200,490;1400:TAP:200,511;2350:SHOT:home.bmp;2600:QUIT",
             ["Failed to start Access Point!"], ["home"], CROSSPOINT_SIM_WIFI_AP="fail")
         run(key, "power", "700:SLEEP;3400:UP;5400:QUIT",
-            ["PocketInk | SLEEPING", "wake.bmp"], ["wake"],
+            ["SCREEN: Good night", "wake.bmp"], ["wake"],
             CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_WAKE="900:SHOT:wake.bmp;1300:QUIT")

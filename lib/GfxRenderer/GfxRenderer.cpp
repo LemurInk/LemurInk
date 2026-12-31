@@ -525,13 +525,18 @@ static void renderCharScaled(const GfxRenderer& renderer, GfxRenderer::RenderMod
   };
 
   // One destination row at 2bpp. glyph->width is uint8_t and scale <= 1, so dstW <= 255.
+  const GfxRenderer::GlyphWeightScope unweighted(renderer, 0);
   uint8_t row[64];
   for (int dstY = 0; dstY < dstH; dstY++) {
     memset(row, 0, (dstW + 3) / 4);
     const scaledGlyph::SrcSpan srcRows = scaledGlyph::srcSpan(dstY, srcH, scaleNum, scaleDen);
+    const auto levelAt = [&](int x, int y) {
+      auto rows = y == dstY ? srcRows : scaledGlyph::srcSpan(y, srcH, scaleNum, scaleDen);
+      return scaledGlyph::downscaledLevel(sample, srcW, rows, x, y, scaleNum, scaleDen);
+    };
     bool anyInk = false;
     for (int dstX = 0; dstX < dstW; dstX++) {
-      const int level = scaledGlyph::downscaledLevel(sample, srcW, srcRows, dstX, dstY, scaleNum, scaleDen);
+      const int level = scaledGlyph::weightedLevel(levelAt, dstX, dstY, unweighted.previous());
       if (level == 0) continue;
       row[dstX >> 2] |= static_cast<uint8_t>(level << (6 - (dstX & 3) * 2));
       anyInk = true;
@@ -615,7 +620,8 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
 
   // Writes go to the framebuffer, or to the strip scratch in tiled grayscale
   // mode; getWriteOriginY()/getWriteRows() bound the rows that exist there.
-  glyphBitmap::Target target{getWriteTarget(), panelWidth, panelWidthBytes, getWriteOriginY(), getWriteRows(), {}};
+  glyphBitmap::Target target{getWriteTarget(), panelWidth, panelWidthBytes, getWriteOriginY(),
+                             getWriteRows(),   {},         glyphWeight_};
   // Rotate the glyph origin once, then derive the two physical axes by
   // rotating its neighbours along each logical axis. Together these encode
   // the text rotation and the panel orientation as one orthogonal transform.
@@ -3051,22 +3057,26 @@ int GfxRenderer::drawScaledCodepoint(const int fontId, const uint32_t cp, const 
   const int32_t origin = step / 2 - (1 << 15);
   // Rows are drawn as 2bpp runs of up to 256 pixels (drop caps can scale up).
   constexpr int RUN = 256;
-  uint8_t run[RUN / 4];
-  for (int dy = 0; dy < dstH; ++dy) {
-    const int32_t sy = origin + dy * step;
+  const GlyphWeightScope unweighted(*this, 0);
+  const auto levelAt = [&](int col, int line) {
+    const int32_t sy = origin + line * step;
     const int y0 = sy >> 16;
     const int fy = (sy >> 8) & 0xFF;
+    const int32_t sx = origin + col * step;
+    const int x0 = sx >> 16;
+    const int fx = (sx >> 8) & 0xFF;
+    const int upper = sample(x0, y0) * (256 - fx) + sample(x0 + 1, y0) * fx;
+    const int lower = sample(x0, y0 + 1) * (256 - fx) + sample(x0 + 1, y0 + 1) * fx;
+    return scaledGlyph::upscaledLevel(upper * (256 - fy) + lower * fy, scale256);
+  };
+  uint8_t run[RUN / 4];
+  for (int dy = 0; dy < dstH; ++dy) {
     for (int runX = 0; runX < dstW; runX += RUN) {
       const int runW = std::min(RUN, dstW - runX);
       memset(run, 0, (runW + 3) / 4);
       bool anyInk = false;
       for (int i = 0; i < runW; ++i) {
-        const int32_t sx = origin + (runX + i) * step;
-        const int x0 = sx >> 16;
-        const int fx = (sx >> 8) & 0xFF;
-        const int upper = sample(x0, y0) * (256 - fx) + sample(x0 + 1, y0) * fx;
-        const int lower = sample(x0, y0 + 1) * (256 - fx) + sample(x0 + 1, y0 + 1) * fx;
-        const int level = scaledGlyph::upscaledLevel(upper * (256 - fy) + lower * fy, scale256);
+        const int level = scaledGlyph::weightedLevel(levelAt, runX + i, dy, unweighted.previous());
         if (level == 0) continue;
         run[i >> 2] |= static_cast<uint8_t>(level << (6 - (i & 3) * 2));
         anyInk = true;

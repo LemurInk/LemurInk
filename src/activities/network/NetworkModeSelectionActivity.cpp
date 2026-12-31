@@ -7,6 +7,9 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/settingsList.h"
+#include "components/themes/lyra/LyraTheme.h"
+#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
@@ -42,6 +45,8 @@ NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer
     if (row.mode == NetworkMode::OPDS_BROWSER && opdsOnHome) continue;
     fui::ListItem item;
     item.label = I18N.get(row.label);
+    static const auto chevron = fui::bitmapFromIcon(icon_chevron_right_32);
+    if (SETTINGS.uiTheme == CrossPointSettings::LYRA) item.valueIcon = &chevron;
     item.subtitle = I18N.get(row.desc);
     item.icon = listIconFor(row.icon, 32);  // subtitle rows carry the larger icon
     item.actionValue = static_cast<int16_t>(rowCount_);
@@ -52,7 +57,9 @@ NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer
 
 int NetworkModeSelectionActivity::listCount() const { return rowCount_; }
 
-const char* NetworkModeSelectionActivity::headerTitle() const { return tr(STR_FILE_TRANSFER); }
+const char* NetworkModeSelectionActivity::headerTitle() const {
+  return SETTINGS.uiTheme == CrossPointSettings::LYRA ? nullptr : tr(STR_FILE_TRANSFER);
+}
 
 void NetworkModeSelectionActivity::activateIndex(const int index) {
   // Selection leaves this screen; a lingering flash would gray an unrelated
@@ -64,7 +71,8 @@ void NetworkModeSelectionActivity::activateIndex(const int index) {
 }
 
 void NetworkModeSelectionActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? sectionMargin(tr(STR_IMPORT_BOOKS))
+                                                                                 : fullWidthContentMargin());
 
   // rowItems_ was built once in the constructor and is reused here on every
   // repaint.
@@ -72,6 +80,13 @@ void NetworkModeSelectionActivity::buildScreen(UiScreen& screen) {
   props.items = rowItems_;
   props.count = static_cast<uint16_t>(rowCount_);
   props.action = ACTION_ROW;
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    props.rowHeight = std::clamp((screen.contentRect().height - 8) / 4, 82, 126);
+    props.labelText = screen.theme().bodyText;
+    props.labelText.bold = true;
+    props.textGap = 20;
+    props.sidePadding = 4;
+  }
   props.subtitleText = screen.theme().smallText;
   props.subtitleText.maxLines = 2;
   syncListViewport(screen, props);

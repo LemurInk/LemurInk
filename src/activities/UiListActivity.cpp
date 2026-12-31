@@ -6,8 +6,10 @@
 
 #include <algorithm>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
 #if FREEINK_CAP_TOUCH
 #include "components/UiAppHelpers.h"
 #endif
@@ -22,6 +24,7 @@ UiListActivity::UiListActivity(const char* name, GfxRenderer& renderer, MappedIn
 void UiListActivity::onEnter() {
   Activity::onEnter();
   activeNav().reset();
+  keyFocus = false;
   resetUi();
   app.on(ACTION_ROW, &UiListActivity::rowActionTrampoline, this);
 #if FREEINK_CAP_TOUCH
@@ -46,6 +49,7 @@ void UiListActivity::rowActionTrampoline(const fui::ActionEvent& event, void* us
     return;
   }
 #endif
+  self->keyFocus = false;
   self->onRowAction(event);
 }
 
@@ -162,6 +166,7 @@ void UiListActivity::moveSelectionTo(const int index) {
 #if FREEINK_CAP_TOUCH
   closeSwipeDelete();
 #endif
+  keyFocus = true;
   activeNav().requestSelection(index);
   requestUpdate();
 }
@@ -185,6 +190,7 @@ void UiListActivity::handleListInput() {
     auto& n = activeNav();
     const int delta = swipe == MappedInputManager::SwipeDir::Up ? n.inputPageRows() : -n.inputPageRows();
     LOG_DBG("LIST", "%s swipe delta=%d count=%d", name.c_str(), delta, listCount());
+    keyFocus = false;
     n.requestScroll(delta);
     requestUpdate();
     return;
@@ -213,17 +219,32 @@ void UiListActivity::navigateButtons() {
   });
 }
 
-void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, const int selectionOffset) {
+void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, const int selectionOffset,
+                                      const bool showSelection) {
   props.toggleCheckbox = true;
   props.toggleWidth = 28;
   props.toggleHeight = 28;
   props.partialTrailingRow = true;
+  const bool lyraList = SETTINGS.uiTheme == CrossPointSettings::LYRA && selectionOffset == 0;
+  if (lyraList) {
+    props.partialTrailingRow = false;
+    props.rowGap = 0;
+    if (props.rowHeight <= 0) {
+      styleListRows(screen, props, props.count <= 7 ? Atelier::ROW : Atelier::DENSE_ROW);
+    }
+  }
   auto& n = activeNav();
   const int prevTop = n.top;
   const bool trusted = n.trusts(listCount());
   const int drawn = n.drawnRows;
 
   screen.syncListViewport(n, props, listCount(), selectionOffset);
+  // A tap list has no implicit cursor. Keep ListNav's selected index for routing and viewport follow.
+  if (lyraList && mappedInput.hasTouch() && !keyFocus && !showSelection) {
+    props.rowStyles.selected = props.rowStyles.normal;
+    props.rowStyles.focused = props.rowStyles.normal;
+    props.rowStyles.explicitlySet = true;
+  }
 
   // When the selection is already visible in the current viewport (based on
   // the measured drawnRows rather than the unweighted visibleRows estimate),
@@ -238,9 +259,24 @@ void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, c
   }
 }
 
+void UiListActivity::styleListRows(UiScreen& screen, fui::ListProps& props, const int height) {
+  props.rowHeight = height;
+  // A row provider prewarms glyphs for its chosen font before the draw pass.
+  if (!props.rowProvider) props.labelText.font = screen.theme().bodyText.font;
+  props.labelText.bold = true;
+  props.valueText = screen.theme().smallText;
+  props.valueText.bold = true;
+  props.valueInset = 0;
+  props.balanceWrappedLabelWithValue = false;
+}
+
 void UiListActivity::drawChrome() {
   const char* title = headerTitle();
   if (!title) return;
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    Atelier::header(renderer, title, mappedInput.hasTouch(), nullptr, Atelier::LIST_HEADER);
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title);
 }
@@ -266,4 +302,11 @@ void UiListActivity::render(RenderLock&&) {
   }
   drawFooter();
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+}
+
+fui::Insets UiListActivity::sectionMargin(const char* title) {
+  auto margin = safeAreaContentMargin(renderer);
+  const auto area = Atelier::content(renderer, true);
+  margin.top = Atelier::sectionHeader(renderer, area, title, area.width, true) + 12;
+  return margin;
 }

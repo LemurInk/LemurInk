@@ -1,6 +1,7 @@
 #include "EpubReaderMenuActivity.h"
 
 #include <BlePageTurner.h>
+#include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
 #include <HalFrontlight.h>
 #include <I18n.h>
@@ -11,6 +12,8 @@
 #include "ReaderUtils.h"
 #include "SettingLabels.h"
 #include "components/UITheme.h"
+#include "components/icons/settingsList.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "util/PluginEvents.h"
 #include "util/SlideSwitch.h"
 
@@ -204,7 +207,8 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // The sub-header band touches the header, so remove the gap below it.
   auto margin = safeAreaContentMargin(renderer);
-  margin.top = static_cast<int16_t>(margin.top - metrics.verticalSpacing);
+  if (SETTINGS.uiTheme != CrossPointSettings::LYRA)
+    margin.top = static_cast<int16_t>(margin.top - metrics.verticalSpacing);
   screen.setContentMarginFromScreen(margin);
 
   // Progress summary where the old sub-header band sat.
@@ -215,7 +219,7 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
   }
   progressLine += std::string(tr(STR_BOOK_PREFIX)) + std::to_string(bookProgressPercent) + "%";
   const fui::Rect band = screen.takeTop(static_cast<int16_t>(metrics.tabBarHeight));
-  const int16_t pad = screen.theme().headerSidePadding;
+  const int16_t pad = SETTINGS.uiTheme == CrossPointSettings::LYRA ? 6 : screen.theme().headerSidePadding;
   screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), progressLine.c_str(), screen.theme().smallText);
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
@@ -233,10 +237,14 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
       GUI.setCheckboxRow(menuRowItems[i], SETTINGS.ble.enabled);
     } else if (action == MenuAction::FRONTLIGHT) {
       GUI.setCheckboxRow(menuRowItems[i], Frontlight.isOn());
+    } else if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+      static const auto chevron = fui::bitmapFromIcon(icon_chevron_right_32);
+      menuRowItems[i].valueIcon = &chevron;
     }
   }
 
   fui::ListProps props = makeListProps();
+
   props.items = menuRowItems;
   props.count = static_cast<uint16_t>(menuItems.size());
   props.action = ACTION_ROW;
@@ -252,7 +260,10 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
 void EpubReaderMenuActivity::drawChrome() {
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), title.c_str());
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA)
+    Atelier::header(renderer, title.c_str(), mappedInput.hasTouch(), nullptr, Atelier::LIST_HEADER);
+  else
+    GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), title.c_str());
 }
 
 void EpubReaderMenuActivity::render(RenderLock&& lock) {

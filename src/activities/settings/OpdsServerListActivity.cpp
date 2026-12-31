@@ -15,6 +15,8 @@
 #include "activities/browser/OpdsBookBrowserActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
+#include "fontIds.h"
 #include "util/OpdsFilename.h"
 
 namespace fui = freeink::ui;
@@ -117,7 +119,9 @@ void OpdsServerListActivity::onBackButton() {
   }
 }
 
-const char* OpdsServerListActivity::headerTitle() const { return tr(STR_OPDS_SERVERS); }
+const char* OpdsServerListActivity::headerTitle() const {
+  return SETTINGS.uiTheme == CrossPointSettings::LYRA ? nullptr : tr(STR_OPDS_SERVERS);
+}
 
 void OpdsServerListActivity::activateIndex(const int index) {
   nav.selected = index;
@@ -200,7 +204,8 @@ void OpdsServerListActivity::handleSelection() {
 }
 
 void OpdsServerListActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? sectionMargin(tr(STR_OPDS_SERVERS))
+                                                                                 : safeAreaContentMargin(renderer));
 
   const int itemCount = getItemCount();
   if (itemCount == 0) {
@@ -214,11 +219,26 @@ void OpdsServerListActivity::buildScreen(UiScreen& screen) {
   // reassignment onto already-owned strings — no allocation).
   if (!pickerMode) {
     const auto serverCount = static_cast<int>(OPDS_STORE.getServers().size());
-    rowItems_[serverCount + 1].subtitle =
-        SETTINGS.opdsDownloadFolder[0] ? SETTINGS.opdsDownloadFolder : tr(STR_OPDS_SD_ROOT);
-    rowItems_[serverCount + 2].subtitle = I18N.get(opdsFormatLabel(SETTINGS.opdsFilenameFormat));
+    const char* folder = SETTINGS.opdsDownloadFolder[0] ? SETTINGS.opdsDownloadFolder : tr(STR_OPDS_SD_ROOT);
+    const char* format = I18N.get(opdsFormatLabel(SETTINGS.opdsFilenameFormat));
+    if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+      rowItems_[serverCount + 1].value = folder;
+      rowItems_[serverCount + 2].value = format;
+    } else {
+      rowItems_[serverCount + 1].subtitle = folder;
+      rowItems_[serverCount + 2].subtitle = format;
+    }
   }
 
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA && pickerMode && itemCount == 1) {
+    const auto body = screen.body();
+    const auto button = screen.takeBottom(64);
+    UITheme::drawCenteredWrappedText(renderer, Rect{body.x, body.y, body.width, body.height - 90}, UI_12_FONT_ID,
+                                     tr(STR_NO_SERVERS), 3, true, EpdFontFamily::BOLD);
+    Atelier::primaryButton(renderer, Rect{button.x, button.y, button.width, button.height}, tr(STR_ADD_SERVER));
+    screen.frame().hit(button, ACTION_ROW, 0, fui::InputTouch);
+    return;
+  }
   fui::ListProps props = makeListProps();
   props.items = rowItems_.data();
   props.count = static_cast<uint16_t>(rowItems_.size());

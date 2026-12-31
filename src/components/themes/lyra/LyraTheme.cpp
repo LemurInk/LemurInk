@@ -27,6 +27,7 @@
 #include "components/icons/hotspot.h"
 #include "components/icons/library.h"
 #include "components/icons/listIcons.h"
+#include "components/icons/pocketink_wordmark.h"
 #include "components/icons/recent.h"
 #include "components/icons/settings2.h"
 #include "components/icons/transfer.h"
@@ -72,6 +73,11 @@ const uint8_t* iconForName(UIIcon icon) {
 }  // namespace
 
 void LyraTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel) const {
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    const int shift = std::clamp(Atelier::content(renderer, true).y + 50 - rect.y, 0, std::max(0, rect.height - 30));
+    rect.y += shift;
+    rect.height -= shift;
+  }
   const int contentWidth = std::max(0, rect.width - LyraMetrics::values.contentSidePadding * 2);
 
   int labelWidth = contentWidth;
@@ -116,6 +122,12 @@ void LyraTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
 
   for (int i = 0; i < 4; i++) {
     const int x = buttonPositions[i];
+    if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+      renderer.fillRect(x, pageHeight - buttonY, buttonWidth, buttonHeight, grayscale);
+      if (!grayscale && labels[i] && *labels[i])
+        drawHintLabel(renderer, SMALL_FONT_ID, labels[i], x, buttonWidth, pageHeight - buttonY, buttonHeight);
+      continue;
+    }
     if (labels[i] != nullptr && labels[i][0] != '\0') {
       // Draw the filled background and border for a FULL-sized button
       renderer.fillRoundedRect(x, pageHeight - buttonY, buttonWidth, buttonHeight, cornerRadius,
@@ -352,8 +364,25 @@ void LyraTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
       }
     }
 
+    if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+      const int x = tileRect.x + tileWidth - 22, y = tileRect.y + tileRect.height / 2;
+      renderer.drawLine(x, y - 9, x + 9, y, 2, true);
+      renderer.drawLine(x, y + 9, x + 9, y, 2, true);
+      renderer.fillRect(tileRect.x + 10, tileRect.y + tileRect.height + 2, tileWidth - 20, 1, Color::DarkGray);
+      labelStr = renderer.truncatedText(UI_12_FONT_ID, label, x - textX - 10);
+      label = labelStr.c_str();
+    }
     renderer.drawText(UI_12_FONT_ID, textX, textY, label, true);
   }
+}
+
+void LyraTheme::drawHeader(const GfxRenderer& r, Rect rect, const char* title, const char* subtitle,
+                           bool backButton) const {
+  if (SETTINGS.uiTheme != CrossPointSettings::LYRA || !title) {
+    BaseTheme::drawHeader(r, rect, title, subtitle, backButton);
+    return;
+  }
+  Atelier::header(r, title, backButton && gpio.hasTouch(), subtitle);
 }
 
 namespace Atelier {
@@ -370,52 +399,66 @@ int headingFont(const GfxRenderer& r, const char* text) {
 
 Rect content(const GfxRenderer& r, bool hints) {
   Rect a = UITheme::getInstance().getScreenSafeArea(r, hints, false);
-  const int pad = LyraMetrics::values.contentSidePadding;
+  const int pad = std::max(4, 22 - a.x);
   return Rect{a.x + pad, a.y + STATUS, a.width - 2 * pad, a.height - STATUS};
 }
 
 void status(const GfxRenderer& r, const char* chapter, bool reading, bool hints) {
   const auto a = content(r, hints);
-  const int y = a.y - STATUS + 5;
+  const int y = a.y - STATUS;
   const auto sb = SETTINGS.statusBarSpec();
   if (!reading || sb.showBattery) {
     GUI.drawBatteryLeft(
         r, Rect{a.x, y, LyraMetrics::values.batteryWidth, LyraMetrics::values.batteryHeight},
-        reading ? sb.showBatteryPercent : SETTINGS.hideBatteryPercentage != CrossPointSettings::HIDE_ALWAYS);
+        reading ? sb.showBatteryPercent : SETTINGS.hideBatteryPercentage != CrossPointSettings::HIDE_ALWAYS, !reading);
   }
   char time[16];
   if ((reading ? sb.showsClock() : SETTINGS.clockShowInHeader) && halClock.isAvailable() &&
       halClock.formatTime(time, sizeof(time), reading ? sb.clock12h : SETTINGS.clockFormat == 1)) {
-    UITheme::drawCenteredText(r, a, SMALL_FONT_ID, y, time);
+    UITheme::drawCenteredText(r, a, reading ? SMALL_FONT_ID : UI_10_FONT_ID, y, time, true,
+                              reading ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
   }
   if (chapter && *chapter) {
-    const auto text = r.truncatedText(SMALL_FONT_ID, chapter, a.width / 2 - 60);
+    const auto text = r.truncatedText(SMALL_FONT_ID, chapter, a.width / 2 - 78);
     r.drawText(SMALL_FONT_ID, a.x + a.width - r.getTextWidth(SMALL_FONT_ID, text.c_str()), y, text.c_str());
   }
   r.drawLine(a.x, a.y - 2, a.x + a.width - 1, a.y - 2);
 }
 
-void header(const GfxRenderer& r, const char* title, bool touch) {
-  status(r, nullptr, false, true);
-  const auto a = content(r, true);
-  if (touch) {
-    HeaderBackTapTarget::set(a.x - 10, a.y, 44, 48);
-    r.drawLine(a.x + 14, a.y + 12, a.x + 3, a.y + 24, 3, true);
-    r.drawLine(a.x + 3, a.y + 24, a.x + 14, a.y + 36, 3, true);
+void header(const GfxRenderer& r, const char* title, bool touch, const char* subtitle, int height) {
+  status(r, subtitle, false, true);
+  auto a = content(r, true);
+  if (height == LIST_HEADER) {
+    a.x -= 4;
+    a.width += 8;
   }
-  const int inset = touch ? 34 : 0;
-  const int font = headingFont(r, title);
-  r.drawText(font, a.x + inset, a.y, r.truncatedText(font, title, a.width - inset).c_str());
+  HeaderBackTapTarget::clear();
+  if (touch) {
+    HeaderBackTapTarget::set(a.x - 6, a.y, 48, 62);
+    r.drawLine(a.x, a.y + 25, a.x + 26, a.y + 25, 3, true);
+    r.drawLine(a.x + 12, a.y + 13, a.x, a.y + 25, 3, true);
+    r.drawLine(a.x, a.y + 25, a.x + 12, a.y + 37, 3, true);
+  }
+  const int inset = touch ? 42 : 0;
+  int font = headingFont(r, title);
+  if (r.getTextWidth(font, title) > a.width - inset) font = UI_12_FONT_ID;
+  if (height == LIST_HEADER) {
+    for (int x = a.x; x < a.x + a.width; x += 4) r.drawPixel(x, a.y + height);
+  } else
+    r.drawLine(a.x, a.y + height, a.x + a.width - 1, a.y + height);
+  r.drawText(font, a.x + inset, a.y + (50 - r.getLineHeight(font)) / 2,
+             r.truncatedText(font, title, a.width - inset).c_str());
 }
 
-void settingsRows(freeink::ui::ListProps& props, bool touch) {
-  namespace fui = freeink::ui;
-  props.rowGap = 0;
-  props.separatorPaint = fui::Paint::dither(fui::Color::DarkGray);
-  props.rowStyles.explicitlySet = true;
-  props.selectionMarker = fui::SelectionMarker::Underline;
-  props.underlineFitsText = true;
-  props.markerThickness = touch ? 2 : 5;
+void wordmark(const GfxRenderer& r, int x, int center, int width) {
+  const int height = width * 80 / 312;
+  for (int col = 0; col < width; ++col) {
+    const auto* bits = Pocketink_wordmarkIcon + (311 - (2 * col + 1) * 156 / width) * 10;
+    for (int row = 0; row < height; ++row) {
+      const int y = (2 * row + 1) * 40 / height;
+      if (!(bits[y / 8] & (0x80 >> (y % 8)))) r.drawPixel(x + col, center - height / 2 + row);
+    }
+  }
 }
 
 void sectionWaves(const GfxRenderer& r, Rect a) {
@@ -432,37 +475,73 @@ void sectionWaves(const GfxRenderer& r, Rect a) {
       edge[i] = a.height * ((a.width - t) * h[step] + t * h[step + 1]) / (100 * a.width);
     }
     for (int y = 0; y < edge[0]; ++y) {
-      const bool dot = (x % 4 == 0 && y % 4 == 0) || (y < edge[1] && x % 4 == 2 && y % 4 == 2) ||
-                       (y < edge[2] && x % 2 == 0 && y % 2 == 0);
-      if (dot) r.drawPixel(a.x + x, a.y + a.height - 1 - y);
+      static constexpr uint8_t bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+      const int ink = y < edge[2] ? 6 : y < edge[1] ? 4 : 2;
+      if (bayer[x % 4][y % 4] < ink) r.drawPixel(a.x + x, a.y + a.height - 1 - y);
     }
   }
 }
 
-int sectionHeader(const GfxRenderer& r, Rect a, const char* title, int titleWidth) {
+int sectionHeader(const GfxRenderer& r, Rect a, const char* title, int titleWidth, bool back) {
   status(r, nullptr, false, true);
   const int height = a.height < 580 ? 102 : 128;
   const int start = a.width / 9;
-  const int right = a.x + a.width + LyraMetrics::values.contentSidePadding;
-  sectionWaves(r, Rect{a.x + start, a.y + 12, right - a.x - start, height - 12});
-  const int font = headingFont(r, title);
-  r.drawText(font, a.x, a.y + (height - 102) / 2, r.truncatedText(font, title, titleWidth).c_str());
+  const int right = r.getScreenWidth();
+  sectionWaves(r, Rect{a.x + start, a.y + 18, right - a.x - start, height - 18});
+  int font = headingFont(r, title);
+  const int y = a.y + (height - 102) / 2;
+  const int inset = back && gpio.hasTouch() ? 42 : 0;
+  if (inset) {
+    HeaderBackTapTarget::set(a.x - 6, a.y, 48, 64);
+    r.drawLine(a.x, y + 25, a.x + 26, y + 25, 3, true);
+    r.drawLine(a.x + 12, y + 13, a.x, y + 25, 3, true);
+    r.drawLine(a.x, y + 25, a.x + 12, y + 37, 3, true);
+  }
+  if (r.getTextWidth(font, title) > titleWidth - inset) font = UI_12_FONT_ID;
+  r.drawText(font, a.x + inset, y + (50 - r.getLineHeight(font)) / 2,
+             r.truncatedText(font, title, titleWidth - inset).c_str());
+  r.fillRect(a.x, a.y + height - 34, 34, 4);
   return a.y + height;
 }
 
-void waves(const GfxRenderer& r, Rect a) {
-  if (a.height < 12) return;
-  // Three overlapping curves, stippled directly into the current framebuffer.
-  for (int x = 0; x < a.width; ++x) {
-    const int t = x * 256 / a.width;
-    const int slope = t * t * (768 - 2 * t) / 65536;
-    const int crest = a.height * (255 - slope * 3 / 4) / 320;
-    for (int y = crest; y < a.height; ++y) {
-      const int depth = (y - crest) * 8 / a.height;
-      if (depth >= 3 ? ((x + y) % 2 == 0) : depth >= 1 ? (x % 2 == 0 && y % 2 == 0) : (x % 4 == 0 && y % 2 == 0))
-        r.drawPixel(a.x + x, a.y + y);
-    }
+void splash(const GfxRenderer& r, Splash kind, const char* message) {
+  const int w = r.getScreenWidth(), h = r.getScreenHeight();
+  const int mid = w / 2, logo = h * 45 / 100;
+  const int radius = h / 12;
+  const bool sleep = kind == Splash::Sleep;
+  sectionWaves(r, Rect{0, h * 66 / 100, w, h - h * 66 / 100});
+  r.fillRoundedRect(mid - radius, h / 6, 2 * radius, 2 * radius, radius, sleep ? Color::Black : Color::LightGray);
+  if (sleep) r.fillRoundedRect(mid - radius / 2, h / 6 - radius / 2, 2 * radius, 2 * radius, radius, Color::White);
+  const int width = std::min(312, w * 2 / 3);
+  wordmark(r, mid - width / 2, logo, width);
+  r.fillRect(mid - 17, logo + 50, 34, 3);
+  if (kind == Splash::NoCard) r.drawCenteredText(UI_12_FONT_ID, logo + 56, tr(STR_CARD_MISSING));
+  UITheme::drawCenteredWrappedText(r, Rect{22, logo + (kind == Splash::NoCard ? 86 : 56), w - 44, 80}, UI_10_FONT_ID,
+                                   message, 2, true, EpdFontFamily::ITALIC);
+  char time[16];
+  if (sleep && halClock.isAvailable() && halClock.formatTime(time, sizeof(time), SETTINGS.clockFormat == 1))
+    r.drawCenteredText(SMALL_FONT_ID, h - 68, time);
+}
+
+void footerWaves(const GfxRenderer& r) {
+  const auto area = content(r, true);
+  sectionWaves(r, Rect{0, area.y + area.height - 135, r.getScreenWidth(), 130});
+}
+
+int homeCoverHeight(const GfxRenderer& r) {
+  const auto a = content(r);
+  return std::min(a.width * 4 / 5, a.height - ACTION_HEIGHT - 188);
+}
+
+void dim(const GfxRenderer& r) {
+  for (int y = 0; y < r.getScreenHeight(); y += 2) {
+    for (int x = y % 4; x < r.getScreenWidth(); x += 4) r.drawPixel(x, y);
   }
+}
+
+void primaryButton(const GfxRenderer& r, Rect a, const char* label) {
+  r.fillRoundedRect(a.x, a.y, a.width, a.height, a.height / 2, Color::Black);
+  UITheme::drawCenteredWrappedText(r, a, UI_10_FONT_ID, label, 1, false, EpdFontFamily::BOLD);
 }
 
 void action(const GfxRenderer& r, Rect a, UIIcon icon, const char* label, bool focused) {
@@ -515,10 +594,16 @@ void cover(const GfxRenderer& r, Rect a, const std::string& thumbnail, const cha
   }
   if (title) {
     r.fillRect(a.x, a.y, a.width, a.height, false);
+    const int d = std::min(a.width, a.height) * 2 / 5;
+    r.fillRoundedRect(a.x + (a.width - d) / 2, a.y + a.height / 2 - d / 3, d, d, d / 2, Color::LightGray);
     sectionWaves(r, Rect{a.x, a.y + a.height / 2, a.width, a.height - a.height / 2});
     r.drawRoundedRect(a.x, a.y, a.width, a.height, 1, 3, true);
-    const int font = headingFont(r, title) == ATELIER_SERIF_FONT_ID ? ATELIER_CAPTION_FONT_ID : SMALL_FONT_ID;
-    shelfTitle(r, Rect{a.x + 5, a.y + 5, a.width - 10, 21}, title, font);
+    const bool large = a.width >= 190;
+    const int font = large                                            ? headingFont(r, title)
+                     : headingFont(r, title) == ATELIER_SERIF_FONT_ID ? ATELIER_CAPTION_FONT_ID
+                                                                      : SMALL_FONT_ID;
+    const int inset = large ? 14 : 5;
+    shelfTitle(r, Rect{a.x + inset, a.y + inset, a.width - 2 * inset, large ? 45 : 21}, title, font);
     return;
   }
   r.fillRectDither(a.x, a.y, a.width, a.height, Color::LightGray);

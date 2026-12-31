@@ -56,7 +56,7 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
         return;
       }
       currentTheme = std::move(theme);
-      currentMetrics = &LyraMetrics::values;
+      currentMetrics = type == CrossPointSettings::COVER_GRID ? &LyraMetrics::defaults : &LyraMetrics::values;
       LOG_DBG("UI", "Using Lyra theme");
       break;
     }

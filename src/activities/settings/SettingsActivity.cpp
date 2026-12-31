@@ -42,7 +42,7 @@
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
-#include "components/themes/lyra/LyraTheme.h"
+#include "components/icons/settingsList.h"
 #include "fontIds.h"
 #include "util/PluginEvents.h"
 
@@ -714,6 +714,8 @@ void SettingsActivity::openSleepTimeoutPicker() {
 }
 
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA && setting.action == SettingAction::Language)
+    return I18N.getLanguageName(I18N.getLanguage());
   if (setting.action == SettingAction::UiFont) {
     const char* name = sdFontSystem.activeUiFontName();
     return name[0] == '\0' ? tr(STR_DEFAULT_VALUE) : name;
@@ -762,17 +764,17 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   return "";
 }
 
-void SettingsActivity::drawChrome() {
-  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
-    Atelier::header(renderer, headerTitle(), mappedInput.hasTouch());
-  } else {
-    UiListActivity::drawChrome();
-  }
-}
-
 void SettingsActivity::buildScreen(UiScreen& screen) {
   const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
-  screen.setContentMarginFromScreen(lyra ? safeAreaContentMargin(renderer) : fullWidthContentMargin());
+  auto margin = lyra ? safeAreaContentMargin(renderer) : fullWidthContentMargin();
+  const bool shortList = lyra && settings.size() <= 7 && renderer.getScreenHeight() >= 700;
+  if (shortList) {
+    if (section == SettingsSection::Controls)
+      margin.top = std::max<int>(margin.top, 151);
+    else
+      margin.top += section == SettingsSection::Reader ? 8 : 10;
+  }
+  screen.setContentMarginFromScreen(margin);
 
   // rowItems_ (label/actionValue) was built by rebuildRowItems(); only the
   // live value text needs refreshing here, by assigning into the existing
@@ -790,6 +792,8 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
     } else {
       rowValues_[i] = settingValueText(setting);
       rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
+      static const auto chevron = fui::bitmapFromIcon(icon_chevron_right_32);
+      rowItems_[i].valueIcon = lyra && setting.type == SettingType::ACTION && !rowItems_[i].value ? &chevron : nullptr;
     }
   }
 
@@ -798,17 +802,12 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(rowItems_.size());
   props.action = ACTION_ROW;
   props.valueInset = 8;  // air between the value and the row edge
-  // Touch uses the standard list sizing, as in Bluetooth; buttons keep compact labels.
-  // maxLines also marks smallText as explicit so the list does not replace it with bodyText.
   props.labelText = mappedInput.hasTouch() ? screen.theme().bodyText : screen.theme().smallText;
   props.labelText.maxLines = 2;
-  if (lyra) {
-    Atelier::settingsRows(props, mappedInput.hasTouch());
-    props.labelText.bold = true;
-    props.balanceWrappedLabelWithValue = false;
+  if (shortList && (section == SettingsSection::Reader || section == SettingsSection::Network)) {
+    styleListRows(screen, props, section == SettingsSection::Reader ? 66 : 75);
   }
   syncListViewport(screen, props);
-  if (lyra) props.partialTrailingRow = false;
   screen.list(props);
 }
 

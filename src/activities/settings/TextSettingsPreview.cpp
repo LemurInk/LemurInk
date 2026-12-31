@@ -123,6 +123,7 @@ void renderPreview(const GfxRenderer& renderer, PreviewLayout& layout, int previ
   for (int paragraph = 0; paragraph < (layout.sample.empty() ? 2 : 1); paragraph++) {
     for (const auto& line : layout.lines) {
       if (y + lineH > textBottomLimit) return;
+      const GfxRenderer::GlyphWeightScope weight(renderer, SETTINGS.textWeight);
       line->render(renderer, fontId, textLeft, y);
       if (SETTINGS.readingGuidelinesEnabled) {
         const int guideY = y + line->guidelineOffset(renderer, fontId);

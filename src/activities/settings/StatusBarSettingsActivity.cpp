@@ -11,6 +11,7 @@
 #include "MappedInputManager.h"
 #include "SettingLabels.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -180,7 +181,8 @@ void StatusBarSettingsActivity::buildScreen(UiScreen& screen) {
   const int statusBarHeight = UITheme::getInstance().getStatusBarHeight();
   const auto previewFooter =
       static_cast<int16_t>(statusBarHeight + verticalPreviewTextPadding + metrics.verticalSpacing);
-  auto margin = fullWidthContentMargin();
+  auto margin =
+      SETTINGS.uiTheme == CrossPointSettings::LYRA ? safeAreaContentMargin(renderer) : fullWidthContentMargin();
   margin.bottom = static_cast<int16_t>(margin.bottom + previewFooter);
   screen.setContentMarginFromScreen(margin);
 
@@ -217,7 +219,11 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
 
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the list renders through the app; the preview stays raw.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_CUSTOMISE_STATUS_BAR));
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA)
+    Atelier::header(renderer, tr(STR_CUSTOMISE_STATUS_BAR), mappedInput.hasTouch(), nullptr, Atelier::LIST_HEADER);
+  else
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight},
+                   tr(STR_CUSTOMISE_STATUS_BAR));
 
   renderUi();
 

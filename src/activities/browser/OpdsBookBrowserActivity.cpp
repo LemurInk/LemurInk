@@ -30,7 +30,9 @@
 #include "activities/util/DetailsActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
+#include "components/icons/listIcons.h"
 #include "components/icons/opdsIcons.h"
+#include "components/icons/settingsList.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
 #include "network/LcpDevice.h"
@@ -274,6 +276,13 @@ void OpdsBookBrowserActivity::buildBrowsingScreen(UiScreen& screen) {
   // rowItems is built whenever entries changes (see rebuildRowItems(), called
   // from fetchFeed()/releaseEntries()) and reused here on every repaint.
   fui::ListProps props = makeListProps();
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    props.rowHeight = 100;
+    props.textGap = 24;
+    props.labelText = screen.theme().bodyText;
+    props.labelText.bold = true;
+    props.labelText.maxLines = 2;
+  }
   props.items = rowItems.data();
   props.count = static_cast<uint16_t>(rowItems.size());
   props.action = ACTION_ROW;
@@ -479,6 +488,11 @@ void OpdsBookBrowserActivity::rebuildRowItems() {
     if (entry.type == OpdsEntryType::NAVIGATION) item.value = entry.detail.empty() ? ">" : entry.detail.c_str();
     // Purchases show their price in the value column.
     if (entry.type == OpdsEntryType::BOOK && entry.purchase && !entry.detail.empty()) item.value = entry.detail.c_str();
+    if (SETTINGS.uiTheme == CrossPointSettings::LYRA && entry.type == OpdsEntryType::BOOK) {
+      static const auto arrow = fui::bitmapFromIcon(icon_chevron_right_32);
+      item.icon = fui::bitmapFromIcon(icon_book_32);
+      if (!item.value) item.valueIcon = &arrow;
+    }
     item.actionValue = static_cast<int16_t>(rowItems.size());
     rowItems.push_back(item);
   }

@@ -33,11 +33,12 @@ constexpr StrId TAB_NAME_IDS[] = {StrId::STR_FONT, StrId::STR_SIZE, StrId::STR_L
 
 constexpr uint8_t MARGIN_PRESETS[] = {CrossPointSettings::SCREEN_MARGIN_MIN, 20, CrossPointSettings::SCREEN_MARGIN_MAX};
 
-constexpr StrId OVERVIEW_IDS[] = {StrId::STR_FONT, StrId::STR_SIZE, StrId::STR_LINE_SPACING, StrId::STR_SCREEN_MARGIN,
-                                  StrId::STR_IMAGES};
+constexpr StrId OVERVIEW_IDS[] = {StrId::STR_FONT,          StrId::STR_SIZE,        StrId::STR_LINE_SPACING,
+                                  StrId::STR_SCREEN_MARGIN, StrId::STR_TEXT_WEIGHT, StrId::STR_IMAGES};
+constexpr StrId WEIGHT_IDS[] = {StrId::STR_WEIGHT_REGULAR, StrId::STR_WEIGHT_MEDIUM, StrId::STR_WEIGHT_HEAVY};
 constexpr StrId LAYOUT_ROW_NAME_IDS[] = {
     StrId::STR_LINE_SPACING,          StrId::STR_WORD_SPACING,   StrId::STR_CHARACTER_SPACING, StrId::STR_EXTRA_SPACING,
-    StrId::STR_PARAGRAPH_INDENTATION, StrId::STR_PARA_ALIGNMENT, StrId::STR_SCREEN_MARGIN};
+    StrId::STR_PARAGRAPH_INDENTATION, StrId::STR_PARA_ALIGNMENT, StrId::STR_SCREEN_MARGIN,     StrId::STR_TEXT_WEIGHT};
 constexpr StrId STYLE_ROW_NAME_IDS[] = {StrId::STR_FOCUS_READING,          StrId::STR_READING_GUIDELINES,
                                         StrId::STR_HYPHENATION_NO_PREVIEW, StrId::STR_EMBEDDED_STYLE_NO_PREVIEW,
                                         StrId::STR_TEXT_AA_NO_PREVIEW,
@@ -79,9 +80,10 @@ static_assert(std::size(WORD_SPACING_IDS) == (WORD_SPACING_MAX - WORD_SPACING_MI
 
 TextSettingsActivity::TextSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                            const SdCardFontRegistry* registry, std::string sample,
-                                           const char* bookTitle)
+                                           const char* bookTitle, const char* bookAuthor)
     : UiTabListActivity("TextSettings", renderer, mappedInput),
       bookTitle_(bookTitle),
+      bookAuthor_(bookAuthor),
       registry_(registry),
       tab_(SETTINGS.uiTheme == CrossPointSettings::LYRA ? Tab::Overview : Tab::Family) {
   previewLayout_.sample = std::move(sample);
@@ -239,6 +241,12 @@ bool TextSettingsActivity::handleCustomInput() {
       SETTINGS.lineSpacing = index;
       break;
     }
+    case SheetAction::Weight: {
+      const int index = Atelier::sliderPosition(event, std::size(WEIGHT_IDS) - 1);
+      if (index == SETTINGS.textWeight) return true;
+      SETTINGS.textWeight = index;
+      break;
+    }
     case SheetAction::Margin:
       if (SETTINGS.screenMargin == event.value) return true;
       SETTINGS.screenMargin = event.value;
@@ -317,7 +325,9 @@ void TextSettingsActivity::buildScreen(UiScreen& screen) {
         break;
     }
     rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
-    if (tab_ == Tab::Style && rowValues_[i].empty()) {
+    if (SETTINGS.uiTheme == CrossPointSettings::LYRA && (tab_ == Tab::Family || tab_ == Tab::Size)) {
+      GUI.setCheckboxRow(rowItems_[i], !rowValues_[i].empty());
+    } else if (tab_ == Tab::Style && rowValues_[i].empty()) {
       GUI.setCheckboxRow(rowItems_[i], styleRowChecked(i));
     } else if (tab_ == Tab::Layout && i == static_cast<int>(LayoutRow::ParaSpacing)) {
       GUI.setCheckboxRow(rowItems_[i], SETTINGS.extraParagraphSpacing);
@@ -458,6 +468,9 @@ void TextSettingsActivity::activateRow(int row) {
         case StrId::STR_SCREEN_MARGIN:
           confirmLayoutRow(static_cast<int>(LayoutRow::ScreenMargin));
           break;
+        case StrId::STR_TEXT_WEIGHT:
+          confirmLayoutRow(static_cast<int>(LayoutRow::TextWeight));
+          break;
         case StrId::STR_IMAGES:
           optionPopup_.show(StrId::STR_IMAGES, IMAGE_MODE_IDS, std::size(IMAGE_MODE_IDS), SETTINGS.imageRendering,
                             [](int index) {
@@ -567,6 +580,14 @@ void TextSettingsActivity::confirmLayoutRow(int row) {
                         });
       requestUpdate();
       break;
+    case LayoutRow::TextWeight:
+      optionPopup_.show(StrId::STR_TEXT_WEIGHT, WEIGHT_IDS, std::size(WEIGHT_IDS), SETTINGS.textWeight, [](int index) {
+        if (index < 0 || index == SETTINGS.textWeight) return;
+        SETTINGS.textWeight = index;
+        SETTINGS.saveToFile();
+      });
+      requestUpdate();
+      break;
     case LayoutRow::ScreenMargin: {
       std::vector<std::string> options;
       options.reserve((MARGIN_MAX - MARGIN_MIN) / MARGIN_STEP + 1);
@@ -606,6 +627,8 @@ std::string TextSettingsActivity::layoutValueText(int row) const {
       return v < std::size(CHARACTER_SPACING_IDS) ? I18N.get(CHARACTER_SPACING_IDS[v])
                                                   : I18N.get(StrId::STR_SPACING_ZERO);
     }
+    case LayoutRow::TextWeight:
+      return I18N.get(WEIGHT_IDS[SETTINGS.textWeight]);
     case LayoutRow::ScreenMargin:
       return std::to_string(SETTINGS.screenMargin);
 
@@ -706,20 +729,26 @@ void TextSettingsActivity::buildOverview(UiScreen& screen) {
   HeaderBackTapTarget::clear();
   Atelier::status(renderer, nullptr, false, true);
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int height = safe.height * (safe.width > safe.height ? 74 : 62) / 100;
+  const int height = safe.height * (safe.width > safe.height ? 78 : 64) / 100;
   const auto box = fui::makeRect(safe.x + 2, safe.y + safe.height - height, safe.width - 4, height - 2);
   const int pad = metrics_.contentSidePadding;
   int top = safe.y + Atelier::STATUS + metrics_.previewPadding;
   const char* title = bookTitle_ && *bookTitle_ ? bookTitle_ : tr(STR_TEXT_SETTINGS);
   const int font = Atelier::headingFont(renderer, title);
   const int titleH = renderer.getLineHeight(font);
-  if (box.y - top >= titleH + 90) {
+  if (bookAuthor_ && *bookAuthor_ && box.y - top >= titleH + 110) {
+    renderer.drawText(SMALL_FONT_ID, safe.x + pad, top,
+                      renderer.truncatedText(SMALL_FONT_ID, bookAuthor_, safe.width - 2 * pad).c_str());
+    top += renderer.getLineHeight(SMALL_FONT_ID);
+  }
+  if (box.y - top >= titleH + 78) {
     renderer.drawText(font, safe.x + pad, top, renderer.truncatedText(font, title, safe.width - 2 * pad).c_str());
     top += titleH + 6;
     renderer.fillRect(safe.x + pad, top, 32, 3, true);
     top += 6;
   }
   const auto [savedX, savedY, savedWidth, savedHeight] = renderer.getClipRect();
+  if (box.y - top > 88) Atelier::sectionWaves(renderer, Rect{safe.x + safe.width / 2, box.y - 85, safe.width / 2, 85});
   renderer.setClipRect(safe.x, top, safe.width, box.y - top);
   textsettings::renderPreview(renderer, previewLayout_, metrics_.previewPadding, 0,
                               Rect{safe.x, top, safe.width, box.y - top}, nullptr);
@@ -731,20 +760,20 @@ void TextSettingsActivity::buildOverview(UiScreen& screen) {
   fui::SheetProps sheet;
   sheet.anchor = fui::SheetEdge::Bottom;
   sheet.ruleWidth = 0;
-  sheet.grabberWidth = 52;
+  sheet.grabberWidth = 72;
   sheet.grabberInset = 12;
   sheet.grabber = fui::Paint::dither(fui::Color::DarkGray);
   sheet.radius = 22;
   sheet.dismissAction = static_cast<fui::ActionId>(SheetAction::Dismiss);
   fui::sheet(screen.frame(), box, sheet);
-  target.stroke(box, black, 1, sheet.radius);
+  target.stroke(box, fui::Paint::dither(fui::Color::DarkGray), 1, sheet.radius);
   const auto body = fui::sheetContentRect(box, sheet).inset(fui::Insets{0, 22, 8, 22});
   const int x = body.x, w = body.width;
   const int rowH = body.height / listCount();
   const int mid = x + w / 2;
   const auto row = [&](int index) {
     const auto band = fui::makeRect(x, body.y + rowH * index, w, rowH);
-    if (index) target.fill(fui::makeRect(x, band.y, w, 1), black);
+    if (index) target.fill(fui::makeRect(x, band.y, w, 1), fui::Paint::dither(fui::Color::DarkGray));
     if (ringPos() == index + 1) target.stroke(fui::makeRect(x - 10, band.y + 2, w + 20, rowH - 4), black, 2, 10);
     return band;
   };
@@ -778,7 +807,7 @@ void TextSettingsActivity::buildOverview(UiScreen& screen) {
     target.text(fui::makeRect(body.right() - 90, band.y + 2, 90, half), value, right);
     screen.frame().hit(fui::makeRect(x, band.y, w, half), ACTION_ROW, index, fui::InputTouch);
     const int y = band.y + half + (rowH - half) / 2 - 2;
-    if (action == SheetAction::Size) {
+    if (action != SheetAction::Spacing) {
       auto small = screen.theme().smallText;
       small.align = fui::TextAlign::Center;
       target.text(fui::makeRect(x, y - 16, 36, 32), tr(STR_TEXT_SCALE_LETTER), small);
@@ -804,7 +833,7 @@ void TextSettingsActivity::buildOverview(UiScreen& screen) {
   snprintf(spacing, sizeof(spacing), tr(STR_TEXT_MULTIPLIER), percent / 100, fraction % 10 ? fraction : fraction / 10);
   slider(2, tr(STR_TEXT_SPACING), spacing, SETTINGS.lineSpacing, std::size(LINE_SPACING_IDS) - 1, SheetAction::Spacing);
 
-  const int split = x + w * 45 / 100;
+  const int split = x + w * 41 / 100;
   const int pillH = std::min(52, rowH - 10);
   const auto choices = [&](int index, const char* name, const char* detail) {
     const auto band = row(index);
@@ -833,10 +862,11 @@ void TextSettingsActivity::buildOverview(UiScreen& screen) {
     renderer.drawRoundedRect(left + 4 + 2 * i, y + 4, 18 - 4 * i, 20, 1, 2, !active);
     hit(slot, SheetAction::Margin, MARGIN_PRESETS[i]);
   }
+  slider(4, tr(STR_TEXT_WEIGHT), "", SETTINGS.textWeight, std::size(WEIGHT_IDS) - 1, SheetAction::Weight);
   const int mode = SETTINGS.imageRendering;
   const bool simple = mode == CrossPointSettings::IMAGES_DISPLAY || mode == CrossPointSettings::IMAGES_SUPPRESS;
   const auto images =
-      choices(4, tr(STR_TEXT_IMAGES),
+      choices(5, tr(STR_TEXT_IMAGES),
               simple || mode >= int(std::size(IMAGE_MODE_IDS)) ? nullptr : I18N.get(IMAGE_MODE_IDS[mode]));
   for (int i = 0; i < 2; ++i) {
     const int value = i ? CrossPointSettings::IMAGES_SUPPRESS : CrossPointSettings::IMAGES_DISPLAY;

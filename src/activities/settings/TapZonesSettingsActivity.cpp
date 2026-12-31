@@ -10,6 +10,7 @@
 #include "components/CatalogScreens.h"
 #include "components/UITheme.h"
 #include "components/icons/headerIcons.h"
+#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
@@ -94,8 +95,12 @@ void TapZonesSettingsActivity::render(RenderLock&& lock) {
 }
 
 void TapZonesSettingsActivity::buildScreen(UiScreen& screen) {
-  catalogScreenHeader(screen, renderer, headerTitle(), {fui::bitmapFromIcon(icon_rotate_ccw_32), ACTION_RESET});
-  auto margin = fullWidthContentMargin();
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  if (lyra)
+    UiListActivity::drawChrome();
+  else
+    catalogScreenHeader(screen, renderer, headerTitle(), {fui::bitmapFromIcon(icon_rotate_ccw_32), ACTION_RESET});
+  auto margin = lyra ? safeAreaContentMargin(renderer) : fullWidthContentMargin();
   margin.left = margin.right = static_cast<int16_t>(UITheme::getInstance().getMetrics().contentSidePadding);
   screen.setContentMarginFromScreen(margin);
 
@@ -106,6 +111,14 @@ void TapZonesSettingsActivity::buildScreen(UiScreen& screen) {
   }
 
   const auto& theme = screen.theme();
+  if (lyra) {
+    if (screen.body().height > 500) screen.target().text(screen.takeTop(64), tr(STR_ZONE_HINT), theme.smallText);
+    const auto reset = screen.takeBottom(54, 16);
+    renderer.drawRoundedRect(reset.x, reset.y, reset.width, reset.height, 1, reset.height / 2, true);
+    UITheme::drawCenteredWrappedText(renderer, Rect{reset.x, reset.y, reset.width, reset.height}, UI_10_FONT_ID,
+                                     tr(STR_ZONE_RESET), 1, true, EpdFontFamily::BOLD);
+    screen.frame().hit(reset, ACTION_RESET, 0, fui::InputTouch);
+  }
   const fui::Rect body = screen.body();
   const int16_t gap = theme.spaceSm;
   // Cells mirror the page's proportions, shrunk to fit the space left.
@@ -123,6 +136,12 @@ void TapZonesSettingsActivity::buildScreen(UiScreen& screen) {
   grid.tileHeight = static_cast<int16_t>(std::max(1, std::min(fitHeight, tileWidth * pageHeight / pageWidth)));
   grid.text = theme.smallText;
   grid.text.maxLines = 2;
+  if (lyra) {
+    grid.styles = fui::tileGridStyles(12);
+    grid.styles.normal.background = fui::Paint::dither(fui::Color::LightGray);
+    grid.styles.normal.borderWidth = 0;
+    if (!showSelection) tiles[tap_zones::CELL_COUNT / 2].state = fui::StateSelected;
+  }
   screen.tileGrid(grid);
 }
 

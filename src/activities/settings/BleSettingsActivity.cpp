@@ -10,6 +10,7 @@
 #include "CrossPointSettings.h"
 #include "I18nKeys.h"
 #include "MappedInputManager.h"
+#include "components/UITheme.h"
 
 namespace fui = freeink::ui;
 
@@ -155,8 +156,7 @@ void BleSettingsActivity::refresh() {
     case View::Menu: {
       auto& enable = add(tr(STR_BT_PAGE_TURNER), static_cast<int16_t>(MenuAction::Enable));
       enable.subtitle = status.c_str();
-      enable.toggle = true;
-      enable.toggleChecked = SETTINGS.ble.enabled != 0;
+      GUI.setCheckboxRow(enable, SETTINGS.ble.enabled != 0);
       add(tr(STR_BT_SCAN), static_cast<int16_t>(MenuAction::Scan), st.running);
       add(tr(STR_BT_PAIRED_REMOTES), static_cast<int16_t>(MenuAction::Paired), st.running);
       auto& mapping = add(tr(STR_BT_MAP_BUTTONS), static_cast<int16_t>(MenuAction::Mapping), st.connected);
@@ -356,9 +356,11 @@ void BleSettingsActivity::clearMapping(const int index) {
 }
 
 void BleSettingsActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? safeAreaContentMargin(renderer)
+                                                                                 : fullWidthContentMargin());
 
   fui::ListProps props = makeListProps();
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) props.labelText = screen.theme().bodyText;
   props.rowProvider = [](void* ctx, const uint16_t index, fui::ListItem& item) {
     item = static_cast<BleSettingsActivity*>(ctx)->rows[index];
     // UiListActivity dispatches row indices; keep Bluetooth action codes in rows.

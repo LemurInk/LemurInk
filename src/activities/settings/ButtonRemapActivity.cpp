@@ -145,12 +145,11 @@ void ButtonRemapActivity::render(RenderLock&&) {
                      errorMessage.c_str());
   }
 
+  const int rowHeight = SETTINGS.uiTheme == CrossPointSettings::LYRA ? 64 : metrics.listRowHeight;
   // Provide side button actions at the bottom of the screen (split across two lines).
-  GUI.drawHelpText(renderer,
-                   Rect{0, topOffset + 4 * metrics.listRowHeight + 4 * metrics.verticalSpacing, pageWidth, 20},
+  GUI.drawHelpText(renderer, Rect{0, topOffset + 4 * rowHeight + 4 * metrics.verticalSpacing, pageWidth, 20},
                    tr(STR_REMAP_RESET_HINT));
-  GUI.drawHelpText(renderer,
-                   Rect{0, topOffset + 4 * metrics.listRowHeight + 5 * metrics.verticalSpacing + 20, pageWidth, 20},
+  GUI.drawHelpText(renderer, Rect{0, topOffset + 4 * rowHeight + 5 * metrics.verticalSpacing + 20, pageWidth, 20},
                    tr(STR_REMAP_CANCEL_HINT));
 
   const auto buttons = MappedInputManager::frontButtonsInPhysicalOrder();
@@ -179,6 +178,7 @@ void ButtonRemapActivity::buildScreen(UiScreen& screen) {
   }
 
   fui::ListProps props = makeListProps();
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) props.rowHeight = 64;
   props.items = rowItems;
   props.count = kRoleCount;
   props.selectedIndex = currentStep < kRoleCount ? currentStep : -1;

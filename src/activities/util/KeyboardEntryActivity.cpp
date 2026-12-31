@@ -1037,6 +1037,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
                                                                                  : fui::GfxRendererTarget::FONT_BODY;
   props.altText.font = fui::GfxRendererTarget::FONT_SMALL;
   props.gap = props.rowGap = static_cast<int16_t>(keyboardGap(metrics));
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    props.keyRadius = 8;
+    props.keyStyles = fui::defaultKeyStyles();
+    if (mappedInput.hasTouch()) props.keyStyles.normal.borderWidth = 0;
+  }
   if (urlPanel) props.uniformKeyWidth = false;  // Shortcut rows stretch independently.
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
   // Solid black and white let DU clear the flashed key completely.

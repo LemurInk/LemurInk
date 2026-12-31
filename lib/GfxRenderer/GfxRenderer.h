@@ -179,6 +179,7 @@ class GfxRenderer {
   // a ring from `innerRadius`, 0 = disc) just drawn in `ink` around (cx, cy).
   void grayArcEdge(int radius, int innerRadius, int cx, int cy, int xDir, int yDir, int ink) const;
 #endif
+  mutable uint8_t glyphWeight_ = 0;
   mutable int clipLeft_ = 0;
   mutable int clipTop_ = 0;
   mutable int clipRight_ = 32767;
@@ -382,6 +383,20 @@ class GfxRenderer {
   uint8_t* getWriteTarget() const { return _stripActive ? _stripBuf : frameBuffer; }
   int getWriteOriginY() const { return _stripActive ? _stripY0 : 0; }
   int getWriteRows() const { return _stripActive ? _stripRows : panelHeight; }
+
+  class GlyphWeightScope {
+    const GfxRenderer& renderer;
+    const uint8_t saved;
+
+   public:
+    GlyphWeightScope(const GfxRenderer& r, uint8_t weight) : renderer(r), saved(r.glyphWeight_) {
+      r.glyphWeight_ = weight;
+    }
+    uint8_t previous() const { return saved; }
+    ~GlyphWeightScope() { renderer.glyphWeight_ = saved; }
+    GlyphWeightScope(const GlyphWeightScope&) = delete;
+    GlyphWeightScope& operator=(const GlyphWeightScope&) = delete;
+  };
 
   // Drawing
   // UI drawing clip in logical coordinates; independent of panel orientation.

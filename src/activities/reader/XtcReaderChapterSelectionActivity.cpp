@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -92,7 +93,8 @@ bool XtcReaderChapterSelectionActivity::handleButtons() {
 }
 
 void XtcReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? sectionMargin(tr(STR_SELECT_CHAPTER))
+                                                                                 : safeAreaContentMargin(renderer));
 
   if (!xtc) {
     return;
@@ -108,11 +110,12 @@ void XtcReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.items = rowItems.data();
   props.count = static_cast<uint16_t>(rowItems.size());
   props.action = ACTION_ROW;
-  syncListViewport(screen, props);
+  syncListViewport(screen, props, 0, true);
   screen.list(props);
 }
 
 void XtcReaderChapterSelectionActivity::drawChrome() {
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) return;
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
 

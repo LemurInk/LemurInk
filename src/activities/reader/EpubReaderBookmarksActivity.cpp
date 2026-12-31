@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "../../util/BookmarkFile.h"
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
@@ -250,7 +251,8 @@ void EpubReaderBookmarksActivity::deleteSelectedBookmark() {
 
 void EpubReaderBookmarksActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? sectionMargin(tr(STR_BOOKMARKS))
+                                                                                 : safeAreaContentMargin(renderer));
 
   if (bookmarks.empty()) {
     screen.centeredText(tr(STR_NO_BOOKMARKS), screen.theme().bodyText);
@@ -268,6 +270,12 @@ void EpubReaderBookmarksActivity::buildScreen(UiScreen& screen) {
   // bookmarkSubtitles/bookmarkRowItems are built once whenever `bookmarks`
   // changes (see rebuildBookmarkRowItems()) and reused here on every repaint.
   fui::ListProps props = makeListProps();
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    props.rowHeight = 100;
+    props.labelText = screen.theme().bodyText;
+    props.labelText.bold = true;
+    props.labelText.maxLines = 2;
+  }
   props.items = bookmarkRowItems.data();
   props.count = static_cast<uint16_t>(bookmarkRowItems.size());
   props.action = ACTION_ROW;
@@ -283,24 +291,25 @@ void EpubReaderBookmarksActivity::buildScreen(UiScreen& screen) {
 void EpubReaderBookmarksActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto orientation = renderer.getOrientation();
-  // Landscape orientation: reserve a horizontal gutter for button hints.
-  const bool isLandscapeCw = orientation == GfxRenderer::Orientation::LandscapeClockwise;
-  const bool isLandscapeCcw = orientation == GfxRenderer::Orientation::LandscapeCounterClockwise;
-  // Inverted portrait: reserve vertical space for hints at the top.
-  const bool isPortraitInverted = orientation == GfxRenderer::Orientation::PortraitInverted;
-  const int hintGutterWidth = (isLandscapeCw || isLandscapeCcw) ? 40 : 0;
-  // Landscape CW places hints on the left edge; CCW keeps them on the right.
-  const int contentX = isLandscapeCw ? hintGutterWidth : 0;
-  const int contentWidth = pageWidth - hintGutterWidth;
-  const int contentY = isPortraitInverted ? 50 : 0;
+  if (SETTINGS.uiTheme != CrossPointSettings::LYRA) {
+    const auto pageWidth = renderer.getScreenWidth();
+    const auto orientation = renderer.getOrientation();
+    // Landscape orientation: reserve a horizontal gutter for button hints.
+    const bool isLandscapeCw = orientation == GfxRenderer::Orientation::LandscapeClockwise;
+    const bool isLandscapeCcw = orientation == GfxRenderer::Orientation::LandscapeCounterClockwise;
+    // Inverted portrait: reserve vertical space for hints at the top.
+    const bool isPortraitInverted = orientation == GfxRenderer::Orientation::PortraitInverted;
+    const int hintGutterWidth = (isLandscapeCw || isLandscapeCcw) ? 40 : 0;
+    // Landscape CW places hints on the left edge; CCW keeps them on the right.
+    const int contentX = isLandscapeCw ? hintGutterWidth : 0;
+    const int contentWidth = pageWidth - hintGutterWidth;
+    const int contentY = isPortraitInverted ? 50 : 0;
 
-  // Manual centering to honor content gutters.
-  const int titleX =
-      contentX + (contentWidth - renderer.getTextWidth(UI_12_FONT_ID, tr(STR_BOOKMARKS), EpdFontFamily::BOLD)) / 2;
-  renderer.drawText(UI_12_FONT_ID, titleX, 15 + contentY, tr(STR_BOOKMARKS), true, EpdFontFamily::BOLD);
-
+    // Manual centering to honor content gutters.
+    const int titleX =
+        contentX + (contentWidth - renderer.getTextWidth(UI_12_FONT_ID, tr(STR_BOOKMARKS), EpdFontFamily::BOLD)) / 2;
+    renderer.drawText(UI_12_FONT_ID, titleX, 15 + contentY, tr(STR_BOOKMARKS), true, EpdFontFamily::BOLD);
+  }
   renderUi();
 
   if (confirmPopup.processRender(renderer, mappedInput)) return;

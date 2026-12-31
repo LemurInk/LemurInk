@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
@@ -77,7 +78,8 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
         const auto* c = static_cast<const PrewarmCtx*>(ctx);
         return i < static_cast<uint32_t>(c->count) ? c->labels[i].c_str() : nullptr;
       },
-      &prewarmCtx, static_cast<uint32_t>(windowCount));
+      &prewarmCtx, static_cast<uint32_t>(windowCount),
+      SETTINGS.uiTheme == CrossPointSettings::LYRA ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
 }
 
 void EpubReaderChapterSelectionActivity::activateIndex(const int index) {
@@ -122,7 +124,8 @@ bool EpubReaderChapterSelectionActivity::handleButtons() {
 }
 
 void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
+  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? sectionMargin(tr(STR_TOOL_CONTENTS))
+                                                                                 : safeAreaContentMargin(renderer));
 
   if (!epub) {
     return;
@@ -135,7 +138,7 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   fui::ListProps props = makeListProps();
   props.count = static_cast<uint16_t>(listCount());
   props.action = ACTION_ROW;
-  syncListViewport(screen, props);
+  syncListViewport(screen, props, 0, true);
   // Materialize the row window for the final viewport (syncListViewport just
   // applied follow/clamping to nav.top) and hand list() the window with its
   // absolute base index.
@@ -146,5 +149,6 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) return;
   GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_SELECT_CHAPTER));
 }

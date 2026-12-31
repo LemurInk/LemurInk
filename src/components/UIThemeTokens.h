@@ -2,6 +2,7 @@
 #include <BoardConfig.h>
 #include <FreeInkUIGfxRenderer.h>
 
+#include "CrossPointSettings.h"
 #include "UITheme.h"
 
 // Merges the active UITheme's shape (row gaps, radii, insets, selection
@@ -22,6 +23,14 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   tokens.listInset = static_cast<int16_t>(metrics.listInset);
   tokens.listSidePadding = static_cast<int16_t>(metrics.listSidePadding);
   tokens.listSelectionStyle = static_cast<fui::SelectionStyle>(metrics.listSelectionStyle);
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    tokens.listSeparator = fui::Paint::dither(fui::Color::DarkGray);
+    if (!BoardConfig::hasTouch()) {
+      tokens.listSelectionStyle = fui::SelectionStyle::InvertFill;
+      tokens.listInset = 12;
+      tokens.listSidePadding = 14;
+    }
+  }
   tokens.listScrollWidth = static_cast<int16_t>(metrics.listScrollWidth);
   tokens.listScrollSide = static_cast<uint8_t>(metrics.listScrollSide);
   // No extra scroll-track inset: the bezel is already compensated once at the
