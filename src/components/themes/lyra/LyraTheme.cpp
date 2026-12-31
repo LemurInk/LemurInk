@@ -30,6 +30,7 @@
 #include "components/icons/pocketink_wordmark.h"
 #include "components/icons/recent.h"
 #include "components/icons/settings2.h"
+#include "components/icons/settingsList.h"
 #include "components/icons/transfer.h"
 #include "components/icons/wifi.h"
 #include "fontIds.h"
@@ -536,6 +537,34 @@ int homeCoverHeight(const GfxRenderer& r) {
 void dim(const GfxRenderer& r) {
   for (int y = 0; y < r.getScreenHeight(); y += 2) {
     for (int x = y % 4; x < r.getScreenWidth(); x += 4) r.drawPixel(x, y);
+  }
+}
+
+Rect syncNotice(const GfxRenderer& r, const char* heading, const char* detail, const char* action) {
+  namespace fui = freeink::ui;
+  const auto a = content(r, true);
+  const int mid = a.x + a.width / 2;
+  const int y = a.y + a.height / 3;
+  const Rect button{a.x + 2, a.y + a.height - 76, a.width - 4, 56};
+  fui::GfxRendererTarget target(r);
+  target.bitmap({int16_t(mid - 24), int16_t(y - 90), 48, 48}, fui::bitmapFromIcon(icon_cloud_32),
+                fui::BitmapMode::Contain);
+  UITheme::drawCenteredWrappedText(r, Rect{a.x, y - 32, a.width, 88}, headingFont(r, heading), heading, 2, true,
+                                   EpdFontFamily::BOLD);
+  r.drawLine(mid - 18, y + 66, mid + 18, y + 66, 3, true);
+  const int waves = button.y - 150;
+  UITheme::drawCenteredWrappedText(r, Rect{a.x + 12, y + 78, a.width - 24, waves - y - 78}, UI_10_FONT_ID, detail, 3);
+  sectionWaves(r, Rect{0, waves, r.getScreenWidth(), 126});
+  primaryButton(r, button, action);
+  return button;
+}
+
+void choiceButton(const GfxRenderer& r, Rect a, const char* label, bool filled) {
+  if (filled) {
+    primaryButton(r, a, label);
+  } else {
+    r.drawRoundedRect(a.x, a.y, a.width, a.height, 2, a.height / 2, true);
+    UITheme::drawCenteredWrappedText(r, a, UI_10_FONT_ID, label, 1, true, EpdFontFamily::BOLD);
   }
 }
 

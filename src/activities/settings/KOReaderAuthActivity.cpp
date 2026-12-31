@@ -91,9 +91,14 @@ void KOReaderAuthActivity::render(RenderLock&&) {
                  mode == Mode::SIGN_UP ? tr(STR_SIGN_UP) : tr(STR_KOREADER_AUTH));
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = (pageHeight - height) / 2;
-  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) Atelier::footerWaves(renderer);
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  const bool notice = lyra && state == FAILED && Atelier::content(renderer, true).height >= 600;
+  if (lyra && !notice) Atelier::footerWaves(renderer);
 
-  if (state == AUTHENTICATING) {
+  if (notice) {
+    Atelier::syncNotice(renderer, mode == Mode::SIGN_UP ? tr(STR_SIGNUP_FAILED) : tr(STR_AUTH_FAILED),
+                        errorMessage.c_str(), tr(STR_BACK));
+  } else if (state == AUTHENTICATING) {
     renderer.drawCenteredText(UI_10_FONT_ID, top, statusMessage.c_str());
   } else if (state == SUCCESS) {
     renderer.drawCenteredText(UI_10_FONT_ID, top,

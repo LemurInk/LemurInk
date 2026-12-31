@@ -121,7 +121,8 @@ void SyncStatusActivity::buildScreen(UiScreen& screen) {
   const int bottom = a.y + a.height;
   const bool compact = bottom - a.y < (plugins ? 720 : 635);
   const int rowHeight = compact ? std::clamp((bottom - a.y - 196) / listCount(), 44, 62) : 76;
-  const int top = std::max(a.y + 138, bottom - listCount() * rowHeight - 18);
+  const bool form = lyra && !compact && !plugins;
+  const int top = form ? bottom - 2 * rowHeight - 154 : std::max(a.y + 138, bottom - listCount() * rowHeight - 18);
   int card = a.y + (lyra ? 54 : 6);
   const bool account = KOREADER_STORE.hasCredentials();
   const bool eligible = available && progress.percent >= 0;
@@ -137,7 +138,7 @@ void SyncStatusActivity::buildScreen(UiScreen& screen) {
                      : book.title.empty() ? FsHelpers::getFileNameWithoutExtension(book.path)
                                           : book.title;
   if (lyra && !compact && !book.path.empty()) {
-    const int height = std::min(184, top - card - 86);
+    const int height = std::min(184, top - card - (form ? 22 : 86));
     const int x = a.x + height * 3 / 4 + 22;
     const int width = a.x + a.width - x;
     Atelier::cover(renderer, Rect{a.x, card, height * 3 / 4, height},
@@ -159,8 +160,14 @@ void SyncStatusActivity::buildScreen(UiScreen& screen) {
         snprintf(value, sizeof(value), tr(STR_CHAPTER_PAGES), progress.page, progress.total);
         renderer.drawText(SMALL_FONT_ID, x, card + 132, renderer.truncatedText(SMALL_FONT_ID, value, width).c_str());
       }
-    } else if (progress.unread) {
-      renderer.drawText(UI_10_FONT_ID, x, card + 95, tr(STR_NOT_STARTED), true, EpdFontFamily::ITALIC);
+    } else if (available) {
+      Atelier::progress(renderer, Rect{x, card + 101, width, 8}, 0);
+      renderer.drawText(UI_10_FONT_ID, x, card + 120,
+                        renderer
+                            .truncatedText(UI_10_FONT_ID, progress.unread ? tr(STR_NOT_STARTED) : tr(STR_NOT_SET),
+                                           width, EpdFontFamily::ITALIC)
+                            .c_str(),
+                        true, EpdFontFamily::ITALIC);
     }
   } else {
     UITheme::drawCenteredText(
@@ -184,16 +191,20 @@ void SyncStatusActivity::buildScreen(UiScreen& screen) {
                        : !available ? tr(STR_SELECT_BOOK)
                        : !eligible  ? tr(STR_NO_PROGRESS)
                                     : tr(STR_SYNC_AVAILABLE);
-  label(top - (compact ? 28 : 76), saveFailed ? tr(STR_PREF_SAVE_FAILED) : status);
+  if (form) {
+    for (int x = a.x + 6; x < a.x + a.width - 6; x += 2) renderer.drawPixel(x, top);
+  }
+  const int statusY = form ? top + 2 * rowHeight + (confirmed.empty() ? 22 : 6) : top - (compact ? 28 : 76);
+  label(statusY, saveFailed ? tr(STR_PREF_SAVE_FAILED) : status);
   if (!confirmed.empty() && (!compact || top - card >= 140))
-    label(top - (compact ? 56 : 40), (std::string(tr(STR_LAST_SYNC)) + "  " + confirmed).c_str());
+    label(form ? statusY + 28 : top - (compact ? 56 : 40), (std::string(tr(STR_LAST_SYNC)) + "  " + confirmed).c_str());
 
   screen.setContentMarginFromScreen({int16_t(top), int16_t(renderer.getScreenWidth() - a.x - a.width),
                                      int16_t(renderer.getScreenHeight() - bottom), int16_t(a.x)});
   fui::ListItem items[4]{};
   items[0].label = tr(STR_SYNC_ACCOUNT);
   const auto service = KOREADER_STORE.getServerType();
-  items[0].value = !account                                    ? "›"
+  items[0].value = !account                                    ? tr(STR_NONE_OPT)
                    : service == KOReaderServerType::KOSYNC     ? tr(STR_KOSYNC_SERVER)
                    : service == KOReaderServerType::CROSSPOINT ? tr(STR_CROSSPOINT)
                                                                : tr(STR_OTHER);
@@ -215,6 +226,7 @@ void SyncStatusActivity::buildScreen(UiScreen& screen) {
   props.rowHeight = rowHeight;
   props.rowGap = 0;
   props.rowInset = 0;
+  if (form && drawFormWithActions(screen, props, 1)) return;
   syncListViewport(screen, props);
   props.partialTrailingRow = false;
   screen.list(props);

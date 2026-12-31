@@ -21,7 +21,8 @@ class OpdsSettingsActivity final : public UiListActivity {
   int serverIndex;
   OpdsServer editServer;
   bool isNewServer = false;
-  bool showSaveError = false;
+  enum class Error { None, Save, Remove };
+  Error error = Error::None;
 
   int listCount() const override { return getMenuItemCount(); }
   void buildScreen(UiScreen& screen) override;
@@ -29,16 +30,16 @@ class OpdsSettingsActivity final : public UiListActivity {
   const char* headerTitle() const override;
   void drawFooter() override;
 
+  // Never offer to delete a saved entry under the name of an unsaved draft.
+  bool canDelete() const { return !isNewServer && error != Error::Save; }
   int getMenuItemCount() const;
   void handleSelection();
   bool saveServer();
 
-  // Row storage: at most 7 rows (Name/URL/Username/Password/2 custom headers
-  // + Delete, see BASE_ITEMS in the .cpp), so a fixed-capacity array avoids
-  // any heap allocation for the row list. Labels are set once in the
-  // constructor (they never change); buildScreen() only refreshes the value
-  // pointers.
-  static constexpr int MAX_MENU_ITEMS = 7;
+  // Row storage: at most 8 rows (Name/URL/Username/Password/2 custom headers
+  // + Delete and Done, see BASE_ITEMS in the .cpp), so a fixed-capacity array avoids
+  // any heap allocation for the row list. Only the action labels and live values change.
+  static constexpr int MAX_MENU_ITEMS = 8;
   freeink::ui::ListItem fieldRowItems[MAX_MENU_ITEMS]{};
 
   // Masked "Name: ******" display text for the two custom header rows.

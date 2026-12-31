@@ -4,10 +4,14 @@
 #include <HttpHeader.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <Memory.h>
+
+#include <algorithm>
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
+#include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 
@@ -24,7 +28,7 @@ constexpr int CUSTOM_HEADER_2_INDEX = 5;
 OpdsSettingsActivity::OpdsSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                            const int serverIndex)
     : UiListActivity("OpdsSettings", renderer, mappedInput), serverIndex(serverIndex) {
-  // Labels never change (unlike the values, which track editServer's fields
+  // Field labels never change (unlike the values, which track editServer's fields
   // live), so they're set once here rather than every buildScreen() call.
   static constexpr StrId fieldNames[BASE_ITEMS] = {StrId::STR_SERVER_NAME,     StrId::STR_OPDS_SERVER_URL,
                                                    StrId::STR_USERNAME,        StrId::STR_PASSWORD,
@@ -38,14 +42,14 @@ OpdsSettingsActivity::OpdsSettingsActivity(GfxRenderer& renderer, MappedInputMan
 }
 
 int OpdsSettingsActivity::getMenuItemCount() const {
-  return isNewServer ? BASE_ITEMS : BASE_ITEMS + 1;  // +1 for Delete
+  return BASE_ITEMS + (canDelete() ? 1 : 0) + (SETTINGS.uiTheme == CrossPointSettings::LYRA ? 1 : 0);
 }
 
 void OpdsSettingsActivity::onEnter() {
   UiListActivity::onEnter();
 
   isNewServer = (serverIndex < 0);
-  showSaveError = false;
+  error = Error::None;
 
   if (!isNewServer) {
     // Edit flow: copy the selected server into local editable state.
@@ -73,7 +77,14 @@ bool OpdsSettingsActivity::saveServer() {
   bool success = false;
 
   if (isNewServer) {
-    // Create flow: first save inserts a new server record into the multi-server store.
+    // Clearing the last field after a failed first save must also cancel Retry.
+    if (editServer.name.empty() && editServer.url.empty() && editServer.username.empty() &&
+        editServer.password.empty() &&
+        std::none_of(editServer.customHeaders.begin(), editServer.customHeaders.end(),
+                     [](const HttpHeader& header) { return !header.name.empty(); })) {
+      error = Error::None;
+      return false;
+    }
     success = OPDS_STORE.addServer(editServer);
     if (success) {
       // After the first successful save, promote to an existing server so
@@ -91,8 +102,8 @@ bool OpdsSettingsActivity::saveServer() {
     }
   }
 
-  showSaveError = !success;
-  if (showSaveError) {
+  error = success ? Error::None : Error::Save;
+  if (!success) {
     requestUpdate();
   }
 
@@ -102,6 +113,18 @@ bool OpdsSettingsActivity::saveServer() {
 void OpdsSettingsActivity::handleSelection() {
   // Each field edit is saved immediately so partially configured servers
   // survive navigation and power-loss scenarios.
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA && nav.selected == getMenuItemCount() - 1) {
+    if (error == Error::Save) {
+      if (saveServer()) finish();
+      return;
+    }
+    if (!isNewServer) {
+      finish();
+      return;
+    }
+    // A new catalog can be added by URL alone. Name and credentials are optional.
+    nav.requestSelection(1);
+  }
   if (nav.selected == 0) {
     // Server Name
     auto handler = [this](const ActivityResult& result) {
@@ -171,15 +194,22 @@ void OpdsSettingsActivity::handleSelection() {
     startActivityForResult(
         std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, I18N.get(label), prefill, 160, InputType::Text),
         handler);
-  } else if (nav.selected == BASE_ITEMS && !isNewServer) {
-    // Delete flow is only available for existing servers.
-    if (!OPDS_STORE.removeServer(static_cast<size_t>(serverIndex))) {
-      LOG_ERR("OPS", "Failed to remove OPDS server at index %d", serverIndex);
-      showSaveError = true;
-      requestUpdate();
-      return;
-    }
-    finish();
+  } else if (nav.selected == BASE_ITEMS && canDelete()) {
+    const auto& label = editServer.name.empty() ? editServer.url : editServer.name;
+    auto confirm = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_SERVER),
+                                                           label.empty() ? tr(STR_UNNAMED) : label.c_str(),
+                                                           tr(STR_CANCEL), tr(STR_DELETE));
+    if (!confirm) return;
+    startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {
+      if (result.isCancelled) return;
+      if (!OPDS_STORE.removeServer(static_cast<size_t>(serverIndex))) {
+        LOG_ERR("OPS", "Failed to remove OPDS server at index %d", serverIndex);
+        error = Error::Remove;
+        requestUpdate();
+        return;
+      }
+      finish();
+    });
   }
 }
 
@@ -187,14 +217,16 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // The sub-header band touches the header, so remove the gap below it.
   auto margin = safeAreaContentMargin(renderer);
-  if (SETTINGS.uiTheme != CrossPointSettings::LYRA)
-    margin.top = static_cast<int16_t>(margin.top - metrics.verticalSpacing);
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  if (!lyra) margin.top = static_cast<int16_t>(margin.top - metrics.verticalSpacing);
   screen.setContentMarginFromScreen(margin);
 
   // URL hint where the old sub-header band sat.
   const fui::Rect band = screen.takeTop(static_cast<int16_t>(metrics.tabBarHeight));
   const int16_t pad = screen.theme().headerSidePadding;
-  screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), tr(STR_CALIBRE_URL_HINT), screen.theme().smallText);
+  if (error == Error::None) {
+    screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), tr(STR_CALIBRE_URL_HINT), screen.theme().smallText);
+  }
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   // fieldRowItems' labels/actionValue were set once in the constructor; only
@@ -219,6 +251,21 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
   // maxLines=2 also marks the style caller-owned (see textStyleUnset).
   props.labelText = screen.theme().smallText;
   props.labelText.maxLines = 2;
+  if (lyra) {
+    if (editServer.url.empty()) fieldRowItems[1].value = "https://";
+    if (editServer.username.empty()) fieldRowItems[2].value = tr(STR_OPDS_OPTIONAL);
+    if (editServer.password.empty()) fieldRowItems[3].value = tr(STR_OPDS_OPTIONAL);
+    for (size_t i = 0; i < OpdsServer::MAX_CUSTOM_HEADERS; ++i) {
+      if (headerDisplayBuf[i].empty()) fieldRowItems[CUSTOM_HEADER_1_INDEX + i].value = tr(STR_NONE_OPT);
+    }
+    if (canDelete()) fieldRowItems[BASE_ITEMS].label = tr(STR_DELETE);
+    auto& done = fieldRowItems[props.count - 1];
+    done.label = error == Error::Save ? tr(STR_RETRY) : isNewServer ? tr(STR_ADD_SERVER) : tr(STR_DONE);
+    done.actionValue = static_cast<int16_t>(props.count - 1);
+    styleListRows(screen, props, 68);
+    if (drawFormWithActions(screen, props, canDelete() ? 2 : 1)) return;
+    if (canDelete()) fieldRowItems[BASE_ITEMS].label = tr(STR_DELETE_SERVER);
+  }
   syncListViewport(screen, props);
   screen.list(props);
 }
@@ -229,7 +276,7 @@ const char* OpdsSettingsActivity::headerTitle() const {
 
 void OpdsSettingsActivity::drawFooter() {
   UiListActivity::drawFooter();
-  if (showSaveError) {
-    GUI.drawPopup(renderer, tr(STR_ERROR_GENERAL_FAILURE));
+  if (error != Error::None) {
+    GUI.drawPopup(renderer, tr(STR_OPDS_SAVE_FAILED));
   }
 }

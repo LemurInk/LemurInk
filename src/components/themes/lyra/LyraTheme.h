@@ -128,6 +128,8 @@ void footerWaves(const GfxRenderer& renderer);
 constexpr int ACTION_HEIGHT = 100;
 int homeCoverHeight(const GfxRenderer& renderer);
 void dim(const GfxRenderer& renderer);
+Rect syncNotice(const GfxRenderer& renderer, const char* heading, const char* detail, const char* action);
+void choiceButton(const GfxRenderer& renderer, Rect area, const char* label, bool filled);
 void primaryButton(const GfxRenderer& renderer, Rect area, const char* label);
 void wordmark(const GfxRenderer& renderer, int x, int center, int width);
 void sectionWaves(const GfxRenderer& renderer, Rect area);

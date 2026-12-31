@@ -49,11 +49,17 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
             assert word in text, (folder, word)
         for activity in set(w for w in expected if w.startswith("Entering activity:")):
             assert text.count(activity+"\n") == expected.count(activity), (folder, activity)
-        if name in ("ok","cancel","retry"):
-            assert (cache/"sync-receipt.json").exists()==(name=="ok")
+        if name in ("ok","cancel","retry","pull","push"):
+            assert (cache/"sync-receipt.json").exists()==(name in ("ok","pull","push"))
             assert "Fetching remote progress" in text
         if name == "weight":
             assert json.loads((cache / "settings.json").read_text())["textWeight"] == 2
+        if name == "opds-add":
+            assert "Add Server" in text.rsplit("SCREEN: ", 1)[-1]
+            assert not (cache/"opds.json").exists() or not json.loads((cache/"opds.json").read_text())["servers"]
+        if name in ("opds-cancel", "opds-remove"):
+            servers = json.loads((cache/"opds.json").read_text())["servers"]
+            assert [item["name"] for item in servers] == (["Coast", "Hills"] if name=="opds-cancel" else ["Hills"])
         if name=="agreement":
             assert json.loads((cache/"koreader.json").read_text())["syncOnSleep"]
         if name=="routes":
@@ -293,6 +299,23 @@ def settings(key, language):
         assert "Język | Polski" in (folder/"serial.log").read_text().split("SCREEN:")[-1]
 
 
+def opds_forms():
+    def setup(card):
+        books(card, TRAIN)
+        (card/".crosspoint/opds.json").write_text(json.dumps(dict(servers=[
+            dict(name=title,url=f"https://{title.lower()}.invalid/opds") for title in ("Coast","Hills")])))
+    enter = "400:TAP:455,700;950:TAP:180,719;1450:TAP:180,324;"
+    run("eego","opds-add",enter+"1950:SHOT:list.bmp;2250:TAP:260,700;2750:SHOT:editor.bmp;"
+        "3100:TAP:280,700;3650:SHOT:url.bmp;3900:TAP:475,721;4700:QUIT",
+        ["Entering activity: OpdsSettings","https://","Entering activity: KeyboardEntry"],
+        ["list","editor","url"],setup=lambda c:books(c,TRAIN))
+    for name,action in (("opds-cancel","TAP:270,406"),("opds-remove","TAP:270,470")):
+        run("eego",name,enter+"1950:TAP:170,254;2450:TAP:104,700;2830:SHOT:confirm.bmp;"
+            f"3050:{action};4150:SHOT:after.bmp;4400:QUIT",
+            ["Entering activity: OpdsSettings","Entering activity: Confirmation","Coast"],
+            ["confirm","after"],setup=setup)
+
+
 def sync_card(card, current=TRAIN, smart=False):
     books(card,current)
     cache=card/".crosspoint"
@@ -318,7 +341,8 @@ def sync(key,language):
     local="400:TAP:95,700;1200:HOME;2100:QUIT"
     for case,status,smart,extra,n in [
         ("ok",404,True,"",3),("retry",500,False,"3800:TAP:260,715;",2),
-        ("cancel",200,False,"3900:SWIPE:2,350,255,350,160;",1)]:
+        ("cancel",200,False,"3900:SWIPE:2,350,255,350,160;",1),
+        ("pull",200,False,"3900:TAP:270,592;",1),("push",200,False,"3900:TAP:270,682;",2)]:
         routes=[dict(method="GET",url="https://sync.invalid/syncs/progress/*",status=status,
                      body=dict(progress="/body/DocFragment[2]/body/p[1]/text().0",percentage=0.65,device="fixture")),
                 dict(method="PUT",url="https://sync.invalid/syncs/progress",status=200,body={})]
@@ -330,10 +354,12 @@ def sync(key,language):
         requests=[r for r in (folder/"http.jsonl").read_text().splitlines() if "/syncs/progress" in r]
         assert len(requests)==n,requests
         log=(folder/"serial.log").read_text()
-        assert {"ok":"Progress synced","retry":"Retry","cancel":"Apply remote progress"}[case] in log
+        assert {"retry":"Retry","cancel":"Apply remote progress"}.get(case,"Progress synced") in log
+        if case in ("pull","push"):
+            assert "Apply remote progress" in log and "Upload local progress" in log
         if case=="cancel":
             assert "Mara" in log.split("Cancelled")[-1]
-        assert sum(json.loads(r)["method"]=="PUT" for r in requests)==(case=="ok")
+        assert sum(json.loads(r)["method"]=="PUT" for r in requests)==(case in ("ok","push"))
 
 
 def reflow_offset():
@@ -365,7 +391,7 @@ def reflow_offset():
 
 def agreement():
     run("eego","agreement","450:SHOT:home.bmp;700:TAP:275,730;1350:SHOT:shelf.bmp;1650:TAP:45,82;"
-        "2250:TAP:428,700;2750:TAP:160,495;3300:SHOT:status.bmp;3600:TAP:205,630;4000:TAP:45,80;"
+        "2250:TAP:428,700;2750:TAP:160,495;3300:SHOT:status.bmp;3600:TAP:205,560;4000:TAP:45,80;"
         "4550:TAP:45,80;5200:TAP:95,700;5900:SHOT:page.bmp;6250:QUIT",
         ["Entering activity: Home"]*3+["Entering activity: Library","Entering activity: SettingsList",
         "Entering activity: SyncStatus","Entering activity: EpubReader","Mara"],
@@ -419,6 +445,7 @@ if __name__ == "__main__":
             for language in ("EN","PL"):
                 for suite in (shared,library,typography,settings,sync):
                     suite(key,language)
+        opds_forms()
         agreement()
         reading("eego","EN")
         reading("x4","PL")

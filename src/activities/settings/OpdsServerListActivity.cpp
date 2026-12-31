@@ -85,25 +85,28 @@ void OpdsServerListActivity::rebuildRowItems() {
   for (int i = 0; i < serverCount; i++) {
     fui::ListItem item;
     item.label = servers[i].name.empty() ? servers[i].url.c_str() : servers[i].name.c_str();
+    if (!*item.label) item.label = tr(STR_UNNAMED);
     if (!servers[i].name.empty()) item.subtitle = servers[i].url.c_str();
     item.actionValue = static_cast<int16_t>(i);
     rowItems_.push_back(item);
   }
   fui::ListItem addServer;
   addServer.label = tr(STR_ADD_SERVER);
-  addServer.actionValue = static_cast<int16_t>(serverCount);
-  rowItems_.push_back(addServer);
+  const bool addLast = !pickerMode && SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  addServer.actionValue = static_cast<int16_t>(addLast ? serverCount + 2 : serverCount);
+  if (!addLast) rowItems_.push_back(addServer);
 
   if (!pickerMode) {
     fui::ListItem folder;
     folder.label = tr(STR_OPDS_DOWNLOAD_FOLDER);
-    folder.actionValue = static_cast<int16_t>(serverCount + 1);
+    folder.actionValue = static_cast<int16_t>(rowItems_.size());
     rowItems_.push_back(folder);  // subtitle refreshed per render below
 
     fui::ListItem format;
     format.label = tr(STR_OPDS_FILENAME_FORMAT);
-    format.actionValue = static_cast<int16_t>(serverCount + 2);
-    rowItems_.push_back(format);  // subtitle refreshed per render below
+    format.actionValue = static_cast<int16_t>(rowItems_.size());
+    rowItems_.push_back(format);
+    if (addLast) rowItems_.push_back(addServer);
   }
 }
 
@@ -135,6 +138,12 @@ void OpdsServerListActivity::activateIndex(const int index) {
 void OpdsServerListActivity::handleSelection() {
   const auto serverCount = static_cast<int>(OPDS_STORE.getCount());
 
+  const int addIndex = serverCount + (!pickerMode && SETTINGS.uiTheme == CrossPointSettings::LYRA ? 2 : 0);
+  if (nav.selected == addIndex && OPDS_STORE.isFull()) {
+    const char* const ok[] = {tr(STR_OK_BUTTON)};
+    optionPopup.showMessage(tr(STR_ADD_SERVER), tr(STR_OPDS_SERVER_LIMIT), ok, 1, 0, nullptr);
+    return;
+  }
   if (pickerMode) {
     // Picker mode: selecting a server navigates to the OPDS browser
     if (nav.selected < serverCount) {
@@ -156,8 +165,8 @@ void OpdsServerListActivity::handleSelection() {
     return;
   }
 
-  // Index layout: [servers 0..serverCount-1], [Add Server], [Download folder], [Filename format].
-  if (nav.selected == serverCount + 1) {
+  const int folderIndex = serverCount + (SETTINGS.uiTheme == CrossPointSettings::LYRA ? 0 : 1);
+  if (nav.selected == folderIndex) {
     auto folderHandler = [this](const ActivityResult& result) {
       if (!result.isCancelled) {
         const auto& kb = std::get<KeyboardResult>(result.data);
@@ -176,7 +185,7 @@ void OpdsServerListActivity::handleSelection() {
   }
 
   // "Filename format": picker like every other multi-option setting.
-  if (nav.selected == serverCount + 2) {
+  if (nav.selected == folderIndex + 1) {
     static constexpr StrId formatLabels[] = {StrId::STR_FMT_AUTHOR_TITLE, StrId::STR_FMT_TITLE_AUTHOR,
                                              StrId::STR_FMT_TITLE, StrId::STR_FMT_SERVER_FILENAME};
     optionPopup.show(StrId::STR_OPDS_FILENAME_FORMAT, formatLabels, static_cast<int>(OpdsFilenameFormat::Count),
@@ -192,7 +201,7 @@ void OpdsServerListActivity::handleSelection() {
   auto resultHandler = [this](const ActivityResult&) {
     // Reload server list when returning from editor
     OPDS_STORE.loadFromFile();
-    nav.selected = 0;
+    nav.requestSelection(0);
     rebuildRowItems();
   };
 
@@ -204,8 +213,10 @@ void OpdsServerListActivity::handleSelection() {
 }
 
 void OpdsServerListActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(SETTINGS.uiTheme == CrossPointSettings::LYRA ? sectionMargin(tr(STR_OPDS_SERVERS))
-                                                                                 : safeAreaContentMargin(renderer));
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  auto margin = lyra ? sectionMargin(tr(STR_OPDS_SERVERS)) : safeAreaContentMargin(renderer);
+  if (lyra && renderer.getScreenHeight() >= 700) margin.top += 12;
+  screen.setContentMarginFromScreen(margin);
 
   const int itemCount = getItemCount();
   if (itemCount == 0) {
@@ -222,8 +233,8 @@ void OpdsServerListActivity::buildScreen(UiScreen& screen) {
     const char* folder = SETTINGS.opdsDownloadFolder[0] ? SETTINGS.opdsDownloadFolder : tr(STR_OPDS_SD_ROOT);
     const char* format = I18N.get(opdsFormatLabel(SETTINGS.opdsFilenameFormat));
     if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
-      rowItems_[serverCount + 1].value = folder;
-      rowItems_[serverCount + 2].value = format;
+      rowItems_[serverCount].value = folder;
+      rowItems_[serverCount + 1].value = format;
     } else {
       rowItems_[serverCount + 1].subtitle = folder;
       rowItems_[serverCount + 2].subtitle = format;
@@ -243,6 +254,10 @@ void OpdsServerListActivity::buildScreen(UiScreen& screen) {
   props.items = rowItems_.data();
   props.count = static_cast<uint16_t>(rowItems_.size());
   props.action = ACTION_ROW;
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    styleListRows(screen, props, 78);
+    if (drawFormWithActions(screen, props, 1)) return;
+  }
   syncListViewport(screen, props);
   screen.list(props);
 }

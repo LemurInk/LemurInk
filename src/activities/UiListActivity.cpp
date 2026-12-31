@@ -281,6 +281,48 @@ void UiListActivity::drawChrome() {
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title);
 }
 
+bool UiListActivity::drawFormWithActions(UiScreen& screen, fui::ListProps& props, int actionCount) {
+  if (SETTINGS.uiTheme != CrossPointSettings::LYRA || !props.items || actionCount < 1 || actionCount > 2 ||
+      props.count <= actionCount)
+    return false;
+
+  constexpr int buttonHeight = 56;
+  constexpr int gap = 14;
+  constexpr int bottomMargin = 20;
+  props = screen.resolveListProps(props);
+  props.count -= actionCount;
+  props.rowGap = 0;
+  const auto body = screen.body();
+  const int height = fui::listContentHeight(screen.target(), screen.frame().assets(), body, props);
+  // Keep the entire form scrollable if wrapping or rotation leaves too little room for fixed actions.
+  if (height + buttonHeight + gap + bottomMargin > body.height) {
+    props.count += actionCount;
+    return false;
+  }
+  props.scrollIndicator = false;
+
+  const bool focus = !mappedInput.hasTouch() || keyFocus;
+  const int selected = nav.selected;
+  props.selectedIndex = focus && selected < props.count ? selected : -1;
+  screen.list(props, height);
+  const auto area = Atelier::content(renderer, true);
+  const int left = area.x + 2;
+  const int width = area.width - 4;
+  const int split = actionCount == 2 ? width / 3 + gap : 0;
+  for (int i = 0; i < actionCount; ++i) {
+    const bool primary = i == actionCount - 1;
+    const auto& item = props.items[props.count + i];
+    const Rect r{left + (primary ? split : 0), body.bottom() - buttonHeight - bottomMargin,
+                 primary ? width - split : split - gap, buttonHeight};
+    Atelier::choiceButton(renderer, r, item.label, primary);
+    if (focus && selected == item.actionValue)
+      renderer.drawRoundedRect(r.x - 4, r.y - 4, r.width + 8, r.height + 8, 2, r.height / 2 + 4, true);
+    screen.frame().hit({int16_t(r.x), int16_t(r.y), int16_t(r.width), int16_t(r.height)}, ACTION_ROW, item.actionValue,
+                       fui::InputTouch);
+  }
+  return true;
+}
+
 void UiListActivity::drawFooter() {
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

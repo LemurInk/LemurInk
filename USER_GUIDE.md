@@ -435,7 +435,9 @@ CrossPoint supports saving multiple OPDS servers and switching between them when
    
    - **Username / Password**: Optional credentials for authenticated servers.
 
-4. Use **Delete Server** inside a server entry to remove it.
+4. Each accepted field is saved immediately. In Lyra, **Add Server** on a blank form opens the URL field. Accepting just the URL prefix leaves the form empty. **Done** returns to the server list. If the save fails, **Retry** repeats it. Delete stays hidden until you save the changes or go back to discard them.
+
+5. To remove an entry, select **Delete** or **Delete Server** and confirm. Cancel keeps the entry.
 
 Behavior notes:
 

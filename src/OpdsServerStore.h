@@ -52,6 +52,7 @@ class OpdsServerStore : public PersistableStore<OpdsServerStore> {
   const std::vector<OpdsServer>& getServers() const { return servers; }
   const OpdsServer* getServer(size_t index) const;
   size_t getCount() const { return servers.size(); }
+  bool isFull() const { return servers.size() >= MAX_SERVERS; }
   bool hasServers() const { return !servers.empty(); }
 };
 

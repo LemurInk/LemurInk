@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 void OpdsServerStore::toJson(JsonDocument& doc) const {
   JsonArray arr = doc["servers"].to<JsonArray>();
@@ -61,14 +62,18 @@ bool OpdsServerStore::fromJson(JsonVariantConst doc) {
 }
 
 bool OpdsServerStore::addServer(const OpdsServer& server) {
-  if (servers.size() >= MAX_SERVERS) {
+  if (isFull()) {
     LOG_DBG("OPS", "Cannot add more servers, limit of %zu reached", MAX_SERVERS);
     return false;
   }
 
   servers.push_back(server);
-  LOG_DBG("OPS", "Added server: %s", server.name.c_str());
-  return saveToFile();
+  if (!saveToFile()) {
+    servers.pop_back();
+    return false;
+  }
+  LOG_DBG("OPS", "Added server: %s", servers.back().name.c_str());
+  return true;
 }
 
 bool OpdsServerStore::updateServer(size_t index, const OpdsServer& server) {
@@ -76,9 +81,15 @@ bool OpdsServerStore::updateServer(size_t index, const OpdsServer& server) {
     return false;
   }
 
+  if (&servers[index] == &server) return saveToFile();
+  auto previous = std::move(servers[index]);
   servers[index] = server;
+  if (!saveToFile()) {
+    servers[index] = std::move(previous);
+    return false;
+  }
   LOG_DBG("OPS", "Updated server: %s", server.name.c_str());
-  return saveToFile();
+  return true;
 }
 
 bool OpdsServerStore::removeServer(size_t index) {
@@ -86,9 +97,15 @@ bool OpdsServerStore::removeServer(size_t index) {
     return false;
   }
 
-  LOG_DBG("OPS", "Removed server: %s", servers[index].name.c_str());
-  servers.erase(servers.begin() + static_cast<ptrdiff_t>(index));
-  return saveToFile();
+  auto removed = std::move(servers[index]);
+  const auto next = servers.erase(servers.begin() + static_cast<ptrdiff_t>(index));
+  if (!saveToFile()) {
+    // erase retains capacity. Restore the original order so a retry targets the same server.
+    servers.insert(next, std::move(removed));
+    return false;
+  }
+  LOG_DBG("OPS", "Removed server: %s", removed.name.c_str());
+  return true;
 }
 
 const OpdsServer* OpdsServerStore::getServer(size_t index) const {

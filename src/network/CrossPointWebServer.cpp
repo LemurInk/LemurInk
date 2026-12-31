@@ -1783,7 +1783,10 @@ void CrossPointWebServer::handlePostOpdsServer() {
       }
     }
 
-    OPDS_STORE.updateServer(static_cast<size_t>(idx), opdsServer);
+    if (!OPDS_STORE.updateServer(static_cast<size_t>(idx), opdsServer)) {
+      server->send(500, "text/plain", tr(STR_OPDS_SAVE_FAILED));
+      return;
+    }
     LOG_DBG("WEB", "Updated OPDS server at index %d", idx);
   } else {
     opdsServer.password = password;
@@ -1795,8 +1798,12 @@ void CrossPointWebServer::handlePostOpdsServer() {
       }
     }
 
+    if (OPDS_STORE.isFull()) {
+      server->send(400, "text/plain", tr(STR_OPDS_SERVER_LIMIT));
+      return;
+    }
     if (!OPDS_STORE.addServer(opdsServer)) {
-      server->send(400, "text/plain", "Cannot add server (limit reached)");
+      server->send(500, "text/plain", tr(STR_OPDS_SAVE_FAILED));
       return;
     }
     LOG_DBG("WEB", "Added new OPDS server: %s", opdsServer.name.c_str());
@@ -1821,7 +1828,10 @@ void CrossPointWebServer::handleDeleteOpdsServer() {
     return;
   }
 
-  OPDS_STORE.removeServer(static_cast<size_t>(idx));
+  if (!OPDS_STORE.removeServer(static_cast<size_t>(idx))) {
+    server->send(500, "text/plain", tr(STR_OPDS_SAVE_FAILED));
+    return;
+  }
   LOG_DBG("WEB", "Deleted OPDS server at index %d", idx);
   server->send(200, "text/plain", "OK");
 }

@@ -88,6 +88,8 @@ class UiListActivity : public Activity, protected UiAppHost {
   static void styleListRows(UiScreen& screen, freeink::ui::ListProps& props, int height);
   void syncListViewport(UiScreen& screen, freeink::ui::ListProps& props, int selectionOffset = 0,
                         bool showSelection = false);
+  // For short Lyra forms, keep trailing actions in the same keyboard order as the list.
+  bool drawFormWithActions(UiScreen& screen, freeink::ui::ListProps& props, int actionCount);
   // Move the selection to index and pull the viewport to it.
   void moveSelectionTo(int index);
 

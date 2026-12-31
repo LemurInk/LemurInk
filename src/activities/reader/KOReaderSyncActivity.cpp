@@ -487,6 +487,43 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
       snprintf(deviceStr, sizeof(deviceStr), tr(STR_DEVICE_FROM_FORMAT), remoteProgress.device.c_str());
     }
 
+    if (spacious && screen.body().height >= 560) {
+      const auto body = screen.body();
+      const auto area = Atelier::content(renderer, true);
+      const int x = area.x + 2;
+      const int width = area.width - 4;
+      const auto text = [&](int y, const char* value, int font, int maxWidth, EpdFontFamily::Style style) {
+        renderer.drawText(font, x, y, renderer.truncatedText(font, value, maxWidth, style).c_str(), true, style);
+      };
+      text(body.y + 20, epub->getTitle().c_str(), SMALL_FONT_ID, width, EpdFontFamily::BOLD);
+      const int first = body.y + 86;
+      const int actions = body.bottom() - 174;
+      const int step = (actions - first) / 2;
+      const auto position = [&](int y, const char* label, const char* chapter, const char* detail, float fraction) {
+        text(y, label, UI_12_FONT_ID, width - 105, EpdFontFamily::BOLD);
+        if (fraction >= 0 && fraction <= 1) {
+          const int percent = static_cast<int>(fraction * 100 + 0.5f);
+          char value[8];
+          snprintf(value, sizeof(value), "%d%%", percent);
+          const int right = x + width - renderer.getTextWidth(UI_12_FONT_ID, value, EpdFontFamily::BOLD);
+          renderer.drawText(UI_12_FONT_ID, right, y, value, true, EpdFontFamily::BOLD);
+          Atelier::progress(renderer, Rect{x, y + 56, width, 8}, percent);
+        }
+        text(y + 76, chapter, SMALL_FONT_ID, width, EpdFontFamily::BOLD);
+        text(y + 104, detail, SMALL_FONT_ID, width, EpdFontFamily::REGULAR);
+      };
+      position(first, tr(STR_REMOTE_LABEL), remoteChapter.c_str(), remoteVal, remoteProgress.percentage);
+      if (deviceStr[0] && step >= 165) text(first + 132, deviceStr, SMALL_FONT_ID, width, EpdFontFamily::REGULAR);
+      position(first + step, tr(STR_LOCAL_LABEL), localChapter, localVal, localProgress.percentage);
+      for (int16_t i = 0; i < 2; ++i) {
+        const int y = actions + i * 82;
+        Atelier::choiceButton(renderer, Rect{x, y, width, 56}, i == 0 ? tr(STR_APPLY_REMOTE) : tr(STR_UPLOAD_LOCAL),
+                              selectedOption == i);
+        screen.frame().hit({int16_t(x), int16_t(y), int16_t(width), 56}, ACTION_ROW, i, fui::InputTouch);
+      }
+      return;
+    }
+
     // Labeled, multi-line comparison flowing from the top. Indent everything to
     // the list rows' content-left (the row inset + side padding the list adds
     // below) so the "Remote"/"Local" labels sit directly above the row icons.
@@ -511,22 +548,14 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
       textLine(text, detailStyle, detailH, detailIndent, screen.theme().spaceXs);
     };
 
-    const auto progressBar = [&](float fraction) {
-      if (!spacious || !(fraction >= 0 && fraction <= 1)) return;
-      const auto band = screen.takeTop(8, screen.theme().spaceMd);
-      Atelier::progress(renderer, Rect{band.x + detailIndent, band.y, band.width - 2 * detailIndent, 8},
-                        static_cast<int>(fraction * 100 + 0.5f));
-    };
     labelLine(tr(STR_REMOTE_LABEL));
     detailLine(remoteChapter.c_str());
     detailLine(remoteVal);
-    progressBar(remoteProgress.percentage);
     if (deviceStr[0] != '\0') detailLine(deviceStr);
     screen.spacer(screen.theme().spaceLg);
     labelLine(tr(STR_LOCAL_LABEL));
     detailLine(localChapter);
     detailLine(localVal);
-    progressBar(localProgress.percentage);
 
     // Both actions use the list component so they inherit the
     // active theme's row radius, insets, and selection style, matching every
@@ -561,12 +590,18 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     // labels above are indented to match this content-left.
     const auto actionsBand =
         static_cast<int16_t>(actionRowHeight * 2 + screen.theme().listRowGap + screen.theme().spaceSm);
-    screen.list(actionProps, actionsBand, spacious ? fui::LayoutAnchor::Bottom : fui::LayoutAnchor::Top);
+    screen.list(actionProps, actionsBand, fui::LayoutAnchor::Top);
     return;
   }
 
   if (state == NO_REMOTE_PROGRESS || state == SYNC_FAILED) {
     const bool retry = state == SYNC_FAILED;
+    if (spacious && retry && Atelier::content(renderer, true).height >= 600) {
+      const auto button = Atelier::syncNotice(renderer, tr(STR_SYNC_FAILED_MSG), statusMessage.c_str(), tr(STR_RETRY));
+      screen.frame().hit({int16_t(button.x), int16_t(button.y), int16_t(button.width), int16_t(button.height)},
+                         ACTION_ROW, 0, fui::InputTouch);
+      return;
+    }
     if (spacious) {
       const auto body = screen.body();
       Atelier::sectionWaves(renderer, Rect{0, body.bottom() - 240, renderer.getScreenWidth(), 130});
@@ -616,8 +651,11 @@ void KOReaderSyncActivity::render(RenderLock&&) {
 
   Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
 
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false),
-                 state == SHOWING_RESULT ? tr(STR_PROGRESS_FOUND) : tr(STR_KOREADER_SYNC));
+  if (state == SHOWING_RESULT && SETTINGS.uiTheme == CrossPointSettings::LYRA)
+    Atelier::header(renderer, tr(STR_PROGRESS_FOUND), mappedInput.hasTouch(), nullptr, Atelier::LIST_HEADER);
+  else
+    GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false),
+                   state == SHOWING_RESULT ? tr(STR_PROGRESS_FOUND) : tr(STR_KOREADER_SYNC));
 
   int top = screen.y + screen.height / 2 - 40;
   if (state == NO_CREDENTIALS) {
@@ -639,8 +677,7 @@ void KOReaderSyncActivity::render(RenderLock&&) {
   }
 
   if (state == SHOWING_RESULT) {
-    // Comparison rows + option selection render through the FreeInkApp
-    // (themed rows, tap-flash); the header above shows "Progress Found".
+    // The result screen publishes hit regions for the two progress choices.
     renderUi();
 
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));

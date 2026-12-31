@@ -404,6 +404,7 @@ Response:
 
 Adds or updates an OPDS server. Include `index` to update an existing entry.
 If `password` is omitted during an update, the existing password is preserved.
+Adding a ninth server returns HTTP 400. A failed save returns HTTP 500 and restores the previous list in memory.
 
 ```bash
 curl -X POST \
@@ -414,7 +415,7 @@ curl -X POST \
 
 ### `POST /api/opds/delete`
 
-Deletes an OPDS server by index.
+Deletes an OPDS server by index. A failed save returns HTTP 500 and restores the entry in memory.
 
 ```bash
 curl -X POST \

@@ -771,6 +771,8 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
   if (shortList) {
     if (section == SettingsSection::Controls)
       margin.top = std::max<int>(margin.top, 151);
+    else if (section == SettingsSection::Library)
+      margin.top = std::max<int>(margin.top, 145);
     else
       margin.top += section == SettingsSection::Reader ? 8 : 10;
   }
@@ -804,7 +806,9 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
   props.valueInset = 8;  // air between the value and the row edge
   props.labelText = mappedInput.hasTouch() ? screen.theme().bodyText : screen.theme().smallText;
   props.labelText.maxLines = 2;
-  if (shortList && (section == SettingsSection::Reader || section == SettingsSection::Network)) {
+  if (shortList && section == SettingsSection::Library) {
+    styleListRows(screen, props, 78);
+  } else if (shortList && (section == SettingsSection::Reader || section == SettingsSection::Network)) {
     styleListRows(screen, props, section == SettingsSection::Reader ? 66 : 75);
   }
   syncListViewport(screen, props);
