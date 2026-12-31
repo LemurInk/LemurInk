@@ -1,4 +1,5 @@
 """Catalog-backed build and simulator entry points. Run from the repository root."""
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -22,7 +23,11 @@ def prepare(card):
 
 
 def build(env):
-    subprocess.run(["pio", "run", "-e", env], check=True)
+    # PlatformIO generates board-dependent translation tables in the shared source tree.
+    Path(".pio").mkdir(exist_ok=True)
+    with Path(".pio/pocketink.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        subprocess.run(["pio", "run", "-e", env], check=True)
 
 
 if __name__ == "__main__":

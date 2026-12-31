@@ -47,7 +47,7 @@ if __name__ == "__main__":
         touch = "Touch" in DEVICES[key]["capabilities"]
         action = "TAP:0.35,0.45" if touch else "ENTER"
         run(key, key, f"400:SHOT:home.bmp;650:{action};1150:SHOT:library.bmp;1400:QUIT",
-            ["Entering activity: FileBrowser", "Night Train"], ["home", "library"])
+            ["Entering activity: FileBrowser", "SD card", "Night Train"], ["home", "library"])
         if key != "eego":
             continue
         hashes = run(key, "read", "500:TAP:200,345;1000:TAP:200,121;1650:SHOT:first.bmp;"
@@ -58,7 +58,7 @@ if __name__ == "__main__":
             assert hashes == baseline.read_text().split(), "Review .artifacts/ui/read before updating baseline"
         print("Page hashes", *hashes)
         run(key, "settings", "600:TAP:200,560;1100:SHOT:settings.bmp;1300:QUIT",
-            ["Entering activity: SettingsList", "Connectivity"], ["settings"])
+            ["Entering activity: SettingsList", "Controls | Library | Connectivity"], ["settings"])
         run(key, "offline", "520:TAP:200,490;1050:TAP:200,300;1950:SHOT:home.bmp;2300:QUIT",
             ["Failed to start Access Point!"], ["home"], CROSSPOINT_SIM_WIFI_AP="fail")
         run(key, "power", "700:SLEEP;3400:UP;5400:QUIT",
