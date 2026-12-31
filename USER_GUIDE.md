@@ -120,7 +120,12 @@ When the latest file is missing, restore the card or choose another title in Lib
 
 In Lyra, the wave motif appears only on Home. Reading starts directly below the status strip. Your status bar preferences control whether it shows a title. The percentage measures the whole book through the end of the displayed page. The two numbers beside **Ch.** count pages in the current chapter. They can change when you change type size. Unknown counts are omitted. See [Reading Mode](#4-reading-mode) for navigation.
 
-For a live sample, open **Text Settings** in the reader menu. In the touch toolbar, tap **Text**, then the font row. The **Aa** panel offers the installed families and sizes, line spacing, margins and image handling. You can show images normally, use placeholders, hide them or use black and white. Use the other tabs for advanced controls. Changes save as you make them. **Back** dismisses a picker first, then the panel. The reader uses a saved text position to keep your passage in view when the layout changes. Without page text, the preview uses a translated sample.
+In Lyra, open **Text Settings** in the reader menu or tap **Text** in the toolbar. The bottom panel previews a passage from the current page. If the page has no text, the reader uses a translated sample.
+
+- Tap **Font** to choose a family. Drag or tap either slider to set font size or line spacing. Changes save when you lift your finger.
+- Choose a margin preset or tap **Margins** for the full range. Tap **Show** or **Hide** for images, or tap **EPUB images** for all modes, including placeholders and black and white.
+- Tap **Aa** for the advanced tabs. With buttons, move the focus and press **Confirm** to open the selected control.
+- **Back** closes a picker or returns from the tabs to the panel. Swipe down from the handle, tap the preview or press **Back** to close the panel. The reader uses a saved text position to keep your passage in view when the layout changes.
 
 ### 3.3 Browse Files Screen
 

@@ -22,7 +22,7 @@ class TextSettingsActivity final : public UiTabListActivity {
   enum class Tab : uint8_t { Family, Size, Layout, Style, Overview, Count };
 
   TextSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const SdCardFontRegistry* registry,
-                       std::string sample = {});
+                       std::string sample = {}, const char* bookTitle = nullptr);
 
   void onEnter() override;
   void render(RenderLock&&) override;
@@ -66,7 +66,9 @@ class TextSettingsActivity final : public UiTabListActivity {
   bool handleButtons() override;
   bool handleCustomInput() override;
 
-  void drawScales(const Rect& bounds, int height);
+  enum class SheetAction : freeink::ui::ActionId { Dismiss = ACTION_TAB_USER, Size, Spacing, Margin, Image };
+  void buildOverview(UiScreen& screen);
+  const char* bookTitle_;  // Borrowed from the suspended reader for this visit.
   void applyFamily(int listIndex);
   void applySize(int listIndex);
   // Repopulates sizes_ (and currentSizeIndex_) from the active family's

@@ -18,6 +18,7 @@
 #include "SettingLabels.h"
 #include "SettingsList.h"
 #include "TextSettingsPreview.h"
+#include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
@@ -28,6 +29,9 @@ namespace {
 // Tab labels for Font | Size | Layout | Style.
 constexpr StrId TAB_NAME_IDS[] = {StrId::STR_FONT, StrId::STR_SIZE, StrId::STR_LAYOUT, StrId::STR_STYLE,
                                   StrId::STR_TEXT_OVERVIEW};
+
+constexpr int THUMB_RADIUS = 11;
+constexpr uint8_t MARGIN_PRESETS[] = {CrossPointSettings::SCREEN_MARGIN_MIN, 20, CrossPointSettings::SCREEN_MARGIN_MAX};
 
 constexpr StrId OVERVIEW_IDS[] = {StrId::STR_FONT, StrId::STR_SIZE, StrId::STR_LINE_SPACING, StrId::STR_SCREEN_MARGIN,
                                   StrId::STR_IMAGES};
@@ -74,8 +78,10 @@ static_assert(std::size(WORD_SPACING_IDS) == (WORD_SPACING_MAX - WORD_SPACING_MI
 }  // namespace
 
 TextSettingsActivity::TextSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                           const SdCardFontRegistry* registry, std::string sample)
+                                           const SdCardFontRegistry* registry, std::string sample,
+                                           const char* bookTitle)
     : UiTabListActivity("TextSettings", renderer, mappedInput),
+      bookTitle_(bookTitle),
       registry_(registry),
       tab_(SETTINGS.uiTheme == CrossPointSettings::LYRA ? Tab::Overview : Tab::Family) {
   previewLayout_.sample = std::move(sample);
@@ -121,6 +127,7 @@ void TextSettingsActivity::onEnter() {
 // call only when tab_ or its backing data (fonts_/sizes_) changes, never from
 // buildScreen(), which just refreshes rowValues_/rowItems_[].value in place.
 void TextSettingsActivity::rebuildRowItems() {
+  if (tab_ == Tab::Overview) return;
   const int count = listCount();
   rowValues_.assign(count, std::string());
   rowItems_.clear();
@@ -128,9 +135,6 @@ void TextSettingsActivity::rebuildRowItems() {
   for (int i = 0; i < count; i++) {
     fui::ListItem item;
     switch (tab_) {
-      case Tab::Overview:
-        item.label = I18N.get(OVERVIEW_IDS[i]);
-        break;
       case Tab::Family:
         item.label = fonts_[i].name.c_str();
         break;
@@ -179,6 +183,8 @@ void TextSettingsActivity::rebuildSizeList() {
 void TextSettingsActivity::onTabAction(const int index) {
   if (optionPopup_.isActive()) return;
   if (tab_ != static_cast<Tab>(index)) {
+    RenderLock lock;
+    closeRouting();
     tab_ = static_cast<Tab>(index);
     rebuildRowItems();
     auto& n = activeNav();
@@ -196,16 +202,70 @@ void TextSettingsActivity::activateIndex(const int index) {
   // Most rows repaint a different surface (popup, preview, new value);
   // a lingering tap flash would gray an unrelated element.
   app.clearTapFlash();
+  if (tab_ == Tab::Overview) activeNav().selected = 0;
   activateRow(index);
 }
 
 bool TextSettingsActivity::handleCustomInput() {
-  return optionPopup_.handleInput(mappedInput, [this] { requestUpdate(); });
+  if (optionPopup_.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
+  if (tab_ != Tab::Overview || !mappedInput.hasTouch()) return false;
+
+  // A slider owns the entire contact. Commit only the release, never each held frame.
+  const auto touch = routeTouch(mappedInput, false, true);
+  if (!touch.routed) return false;
+  if (!touch.snap.touchReleased) return true;
+  if (!touch) {
+    // The left end of a slider overlaps the global Back swipe zone.
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) return false;
+    if (mappedInput.wasSwipe() == MappedInputManager::SwipeDir::Down) finish();
+    return true;
+  }
+  app.clearTapFlash();
+  const auto& event = touch.event;
+  if (event.action < ACTION_TAB_USER) return true;
+  const auto position = [&event](int count) {
+    // The hit area includes both end caps. Map the thumb center onto the visible track.
+    const int span = event.value - 1;
+    const int x = (event.dragPermille * (span + 2 * THUMB_RADIUS) + 500) / 1000 - THUMB_RADIUS;
+    return (std::clamp(x, 0, span) * (count - 1) + span / 2) / span;
+  };
+  switch (static_cast<SheetAction>(event.action)) {
+    case SheetAction::Dismiss:
+      finish();
+      return true;
+    case SheetAction::Size: {
+      const int index = position(sizes_.size());
+      if (index == currentSizeIndex_) return true;
+      applySize(index);
+      break;
+    }
+    case SheetAction::Spacing: {
+      const int index = position(std::size(LINE_SPACING_IDS));
+      if (index == SETTINGS.lineSpacing) return true;
+      SETTINGS.lineSpacing = index;
+      break;
+    }
+    case SheetAction::Margin:
+      if (SETTINGS.screenMargin == event.value) return true;
+      SETTINGS.screenMargin = event.value;
+      break;
+    case SheetAction::Image:
+      if (SETTINGS.imageRendering == event.value) return true;
+      SETTINGS.imageRendering = event.value;
+      break;
+  }
+  SETTINGS.saveToFile();
+  requestUpdate();
+  return true;
 }
 
 bool TextSettingsActivity::handleButtons() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    finish();
+    if (SETTINGS.uiTheme == CrossPointSettings::LYRA && tab_ != Tab::Overview) {
+      onTabAction(static_cast<int>(Tab::Overview));
+    } else {
+      finish();
+    }
     return true;
   }
 
@@ -222,6 +282,10 @@ bool TextSettingsActivity::handleButtons() {
 }
 
 void TextSettingsActivity::buildScreen(UiScreen& screen) {
+  if (tab_ == Tab::Overview) {
+    buildOverview(screen);
+    return;
+  }
   const Rect safeArea = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const int tabTop = afterHeader + previewHeight;
   const int rightInset = renderer.getScreenWidth() - (safeArea.x + safeArea.width);
@@ -238,28 +302,6 @@ void TextSettingsActivity::buildScreen(UiScreen& screen) {
   const int count = listCount();
   for (int i = 0; i < count; i++) {
     switch (tab_) {
-      case Tab::Overview:
-        switch (OVERVIEW_IDS[i]) {
-          case StrId::STR_FONT:
-            rowValues_[i] = fonts_[currentFamilyIndex_].name;
-            break;
-          case StrId::STR_SIZE:
-            rowValues_[i] = sizes_[currentSizeIndex_].name;
-            break;
-          case StrId::STR_LINE_SPACING:
-            rowValues_[i] = layoutValueText(static_cast<int>(LayoutRow::LineSpacing));
-            break;
-          case StrId::STR_SCREEN_MARGIN:
-            rowValues_[i] = layoutValueText(static_cast<int>(LayoutRow::ScreenMargin));
-            break;
-          case StrId::STR_IMAGES:
-            rowValues_[i] = I18N.get(
-                IMAGE_MODE_IDS[SETTINGS.imageRendering < std::size(IMAGE_MODE_IDS) ? SETTINGS.imageRendering : 0]);
-            break;
-          default:
-            break;
-        }
-        break;
       case Tab::Family:
         rowValues_[i] = (i == currentFamilyIndex_) ? tr(STR_SELECTED) : "";
         break;
@@ -298,16 +340,8 @@ void TextSettingsActivity::buildScreen(UiScreen& screen) {
   // maxLines=2 also marks the style explicitly set (see SettingsActivity).
   props.labelText = screen.theme().smallText;
   props.labelText.maxLines = 2;
-  const auto box = screen.contentRect();
-  if (tab_ == Tab::Overview) {
-    props.rowHeight = std::clamp<int>(box.height / 5, 68, 96);
-    props.rowGap = 0;
-    props.rowInset = 12;
-  }
   syncTabListViewport(screen, props);
-  if (tab_ == Tab::Overview) props.partialTrailingRow = false;
   screen.list(props);
-  if (tab_ == Tab::Overview) drawScales(Rect{box.x, box.y, box.width, box.height}, props.rowHeight);
 }
 
 const char* TextSettingsActivity::confirmLabelText() const {
@@ -329,6 +363,7 @@ const char* TextSettingsActivity::confirmLabelText() const {
 }
 
 void TextSettingsActivity::drawChrome() {
+  if (tab_ == Tab::Overview) return;
   if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
     Atelier::header(renderer, tr(STR_TEXT_SETTINGS), mappedInput.hasTouch());
   } else {
@@ -643,6 +678,8 @@ int TextSettingsActivity::tabCount() const {
 }
 
 void TextSettingsActivity::switchTab(const int direction) {
+  RenderLock lock;
+  closeRouting();
   const bool onTabBar = ringPos() == 0;
   const int count = tabCount();
   tab_ = static_cast<Tab>((static_cast<int>(tab_) + direction + count) % count);
@@ -671,20 +708,156 @@ int TextSettingsActivity::listCount() const {
   }
 }
 
-void TextSettingsActivity::drawScales(const Rect& box, const int height) {
-  const auto& n = activeNav();
-  renderer.drawRoundedRect(box.x + 2, box.y, box.width - 4, height * n.drawnRows, 2, 16, true);
-  for (int i = 0; i < n.drawnRows; ++i) {
-    const int row = n.top + i;
-    if (row < 1 || row > 3) continue;
-    const int level = row == 1   ? currentSizeIndex_
-                      : row == 2 ? SETTINGS.lineSpacing
-                                 : SETTINGS.screenMargin - MARGIN_MIN;
-    const int last = row == 1   ? int(sizes_.size()) - 1
-                     : row == 2 ? int(std::size(LINE_SPACING_IDS)) - 1
-                                : MARGIN_MAX - MARGIN_MIN;
-    const int x = box.x + 36, width = box.width - 72, y = box.y + (i + 1) * height - 9;
-    renderer.fillRect(x, y, width, 2, true);
-    renderer.fillRect(x + (width - 10) * level / std::max(last, 1), y - 3, 10, 8, true);
+void TextSettingsActivity::buildOverview(UiScreen& screen) {
+  HeaderBackTapTarget::clear();
+  Atelier::status(renderer, nullptr, false, true);
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  const int height = safe.height * (safe.width > safe.height ? 74 : 62) / 100;
+  const auto box = fui::makeRect(safe.x + 2, safe.y + safe.height - height, safe.width - 4, height - 2);
+  const int pad = metrics_.contentSidePadding;
+  int top = safe.y + Atelier::STATUS + metrics_.previewPadding;
+  const char* title = bookTitle_ && *bookTitle_ ? bookTitle_ : tr(STR_TEXT_SETTINGS);
+  const int font = Atelier::headingFont(renderer, title);
+  const int titleH = renderer.getLineHeight(font);
+  if (box.y - top >= titleH + 90) {
+    renderer.drawText(font, safe.x + pad, top, renderer.truncatedText(font, title, safe.width - 2 * pad).c_str());
+    top += titleH + 6;
+    renderer.fillRect(safe.x + pad, top, 32, 3, true);
+    top += 6;
+  }
+  const auto [savedX, savedY, savedWidth, savedHeight] = renderer.getClipRect();
+  renderer.setClipRect(safe.x, top, safe.width, box.y - top);
+  textsettings::renderPreview(renderer, previewLayout_, metrics_.previewPadding, 0,
+                              Rect{safe.x, top, safe.width, box.y - top}, nullptr);
+  renderer.setClipRect(savedX, savedY, savedWidth, savedHeight);
+
+  auto& target = screen.target();
+  const auto black = fui::Paint::solid(fui::Color::Black);
+  const auto gray = fui::Paint::dither(fui::Color::LightGray);
+  fui::SheetProps sheet;
+  sheet.anchor = fui::SheetEdge::Bottom;
+  sheet.ruleWidth = 0;
+  sheet.grabberWidth = 52;
+  sheet.grabberInset = 12;
+  sheet.grabber = fui::Paint::dither(fui::Color::DarkGray);
+  sheet.radius = 22;
+  sheet.dismissAction = static_cast<fui::ActionId>(SheetAction::Dismiss);
+  fui::sheet(screen.frame(), box, sheet);
+  target.stroke(box, black, 1, sheet.radius);
+  const auto body = fui::sheetContentRect(box, sheet).inset(fui::Insets{0, 22, 8, 22});
+  const int x = body.x, w = body.width;
+  const int rowH = body.height / listCount();
+  const int mid = x + w / 2;
+  const auto row = [&](int index) {
+    const auto band = fui::makeRect(x, body.y + rowH * index, w, rowH);
+    if (index) target.fill(fui::makeRect(x, band.y, w, 1), black);
+    if (ringPos() == index + 1) target.stroke(fui::makeRect(x - 10, band.y + 2, w + 20, rowH - 4), black, 2, 10);
+    return band;
+  };
+  auto label = screen.theme().bodyText;
+  if (rowH < 68) label = screen.theme().smallText;
+  label.bold = true;
+  auto right = label;
+  right.align = fui::TextAlign::Right;
+  auto center = label;
+  center.align = fui::TextAlign::Center;
+  const auto hit = [&](fui::Rect rect, SheetAction action, int value, bool drag = false) {
+    screen.frame().hit(rect, static_cast<fui::ActionId>(action), value, fui::InputTouch | (drag ? fui::InputDrag : 0));
+  };
+  const auto first = row(0);
+  const int cy = first.y + rowH / 2;
+  const auto badge = fui::makeRect(x, cy - 23, 46, 46);
+  target.fill(badge, gray, 10);
+  if (!mappedInput.hasTouch() && ringPos() == 0) target.stroke(badge, black, 2, 10);
+  target.text(badge, tr(STR_TEXT_OVERVIEW), center);
+  screen.frame().hit(fui::makeRect(x, first.y, 54, rowH), ACTION_TAB, static_cast<int>(Tab::Family), fui::InputTouch);
+  target.text(fui::makeRect(x + 62, first.y, w / 2 - 68, rowH), tr(STR_FONT), label);
+  target.text(fui::makeRect(mid, first.y, w / 2 - 30, rowH), fonts_[currentFamilyIndex_].name.c_str(), right);
+  renderer.drawLine(body.right() - 17, cy - 8, body.right() - 9, cy, 3, true);
+  renderer.drawLine(body.right() - 9, cy, body.right() - 17, cy + 8, 3, true);
+  screen.frame().hit(fui::makeRect(x + 54, first.y, w - 54, rowH), ACTION_ROW, 0, fui::InputTouch);
+
+  const auto slider = [&](int index, const char* name, const char* value, int level, int last, SheetAction action) {
+    const auto band = row(index);
+    const int half = std::min(rowH / 2, std::max(28, rowH - 44));
+    target.text(fui::makeRect(x, band.y + 2, w - 90, half), name, label);
+    target.text(fui::makeRect(body.right() - 90, band.y + 2, 90, half), value, right);
+    screen.frame().hit(fui::makeRect(x, band.y, w, half), ACTION_ROW, index, fui::InputTouch);
+    const int y = band.y + half + (rowH - half) / 2 - 2;
+    if (action == SheetAction::Size) {
+      auto small = screen.theme().smallText;
+      small.align = fui::TextAlign::Center;
+      target.text(fui::makeRect(x, y - 16, 36, 32), tr(STR_TEXT_SCALE_LETTER), small);
+      target.text(fui::makeRect(body.right() - 36, y - 16, 36, 32), tr(STR_TEXT_SCALE_LETTER), center);
+    } else {
+      for (int i = -1; i <= 1; ++i) {
+        for (int side : {0, 1}) {
+          const int left = side ? body.right() - 32 : x + 4;
+          const int line = y + i * (side ? 11 : 7);
+          renderer.fillRect(left, line, 4, 2, true);
+          renderer.fillRect(left + 8, line, 20, 2, true);
+        }
+      }
+    }
+    const int start = x + 56, width = w - 112;
+    target.fill(fui::makeRect(start, y - 4, width, 8), gray, 4);
+    if (last < 1 || width < 2) return;
+    const int offset = (width - 1) * std::clamp(level, 0, last) / last;
+    target.fill(fui::makeRect(start, y - 4, offset, 8), black, 4);
+    const int diameter = 2 * THUMB_RADIUS;
+    const auto thumb = fui::makeRect(start + offset - THUMB_RADIUS, y - THUMB_RADIUS, diameter, diameter);
+    target.fill(thumb, fui::Paint::solid(fui::Color::White), THUMB_RADIUS);
+    target.stroke(thumb, black, 2, THUMB_RADIUS);
+    hit(fui::makeRect(start - THUMB_RADIUS, band.y + half, width + diameter, rowH - half), action, width, true);
+  };
+  slider(1, tr(STR_TEXT_SIZE), sizes_[currentSizeIndex_].name.c_str(), currentSizeIndex_, sizes_.size() - 1,
+         SheetAction::Size);
+  char spacing[16];
+  const int percent = static_cast<int>(SETTINGS.getReaderLineCompression() * 100 + 0.5f);
+  const int fraction = percent % 100;
+  snprintf(spacing, sizeof(spacing), tr(STR_TEXT_MULTIPLIER), percent / 100, fraction % 10 ? fraction : fraction / 10);
+  slider(2, tr(STR_TEXT_SPACING), spacing, SETTINGS.lineSpacing, std::size(LINE_SPACING_IDS) - 1, SheetAction::Spacing);
+
+  const int split = x + w * 42 / 100;
+  const int pillH = std::min(52, rowH - 10);
+  const auto choices = [&](int index, const char* name, const char* detail) {
+    const auto band = row(index);
+    const auto titleRect = fui::makeRect(x, band.y, split - x - 8, rowH);
+    screen.frame().hit(titleRect, ACTION_ROW, index, fui::InputTouch);
+    auto titleBand = titleRect;
+    if (detail) {
+      titleBand.height /= 2;
+      target.text(fui::makeRect(x, band.y + rowH / 2, titleBand.width, rowH / 2), detail, screen.theme().smallText);
+    }
+    target.text(titleBand, name, label);
+    const auto pill = fui::makeRect(split, band.y + (rowH - pillH) / 2, body.right() - split, pillH);
+    target.fill(pill, gray, pillH / 2);
+    return pill;
+  };
+  char margin[12];
+  snprintf(margin, sizeof(margin), tr(STR_TEXT_PIXELS), SETTINGS.screenMargin);
+  const auto margins = choices(3, tr(STR_TEXT_MARGINS), margin);
+  for (int i = 0; i < static_cast<int>(std::size(MARGIN_PRESETS)); ++i) {
+    const int width = margins.width / std::size(MARGIN_PRESETS);
+    const auto slot = fui::makeRect(split + i * width, margins.y, width, pillH);
+    const bool active = SETTINGS.screenMargin == MARGIN_PRESETS[i];
+    if (active) target.fill(slot, black, pillH / 2);
+    const int left = slot.x + width / 2 - 13, y = slot.y + pillH / 2 - 14;
+    renderer.drawRoundedRect(left, y, 26, 28, 2, 4, !active);
+    renderer.drawRoundedRect(left + 4 + 2 * i, y + 4, 18 - 4 * i, 20, 1, 2, !active);
+    hit(slot, SheetAction::Margin, MARGIN_PRESETS[i]);
+  }
+  const int mode = SETTINGS.imageRendering;
+  const bool simple = mode == CrossPointSettings::IMAGES_DISPLAY || mode == CrossPointSettings::IMAGES_SUPPRESS;
+  const auto images =
+      choices(4, tr(STR_TEXT_IMAGES),
+              simple || mode >= int(std::size(IMAGE_MODE_IDS)) ? nullptr : I18N.get(IMAGE_MODE_IDS[mode]));
+  for (int i = 0; i < 2; ++i) {
+    const int value = i ? CrossPointSettings::IMAGES_SUPPRESS : CrossPointSettings::IMAGES_DISPLAY;
+    const auto slot = fui::makeRect(split + i * (images.width / 2), images.y, images.width / 2, pillH);
+    center.inverted = mode == value;
+    if (center.inverted) target.fill(slot, black, pillH / 2);
+    target.text(slot, i ? tr(STR_HIDE) : tr(STR_TEXT_SHOW), center);
+    hit(slot, SheetAction::Image, value);
   }
 }

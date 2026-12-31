@@ -71,10 +71,10 @@ void renderPreview(const GfxRenderer& renderer, PreviewLayout& layout, int previ
   if (width <= 0 || height <= 0) return;
 
   const int labelH = renderer.getTextHeight(UI_10_FONT_ID);
-  const int labelReserved = labelH + labelGap + previewPadding;
+  const int labelReserved = caption ? labelH + labelGap + previewPadding : 0;
 
   const int labelY = top + height - previewPadding - labelH;
-  renderer.drawText(UI_10_FONT_ID, left, labelY, caption);
+  if (caption) renderer.drawText(UI_10_FONT_ID, left, labelY, caption);
 
   const int fontId = SETTINGS.getReaderFontId();
   if (fontId == 0) return;

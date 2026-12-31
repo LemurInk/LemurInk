@@ -1385,9 +1385,12 @@ static auto textLayoutSignature(uint16_t width, uint16_t height) {
 }
 
 void EpubReaderActivity::openTextSettings(const bool reopenMenu) {
-  auto panel =
-      makeUniqueNoThrow<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(), readingSample());
-  if (!panel) return;
+  auto panel = makeUniqueNoThrow<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(), readingSample(),
+                                                       epub->getTitle().c_str());
+  if (!panel) {
+    requestUpdate();
+    return;
+  }
   startActivityForResult(
       std::move(panel),
       [this, reopenMenu, before = textLayoutSignature(buildViewportWidth, buildViewportHeight)](const ActivityResult&) {
@@ -3254,6 +3257,18 @@ void EpubReaderActivity::settleOverlayRefresh() {
 
 void EpubReaderActivity::openOverlay(Overlay target) {
   mappedInput.resetHomeButtonInput();
+  if (target == Overlay::Text && SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    {
+      RenderLock lock;
+      settleOverlayRefresh();
+      discardOverlayPage();
+      overlay = Overlay::None;
+      toolbarUi.reset();
+      if (BoardConfig::isEegoA4()) pagesUntilFullRefresh = 1;
+    }
+    openTextSettings(false);
+    return;
+  }
   const Overlay previous = overlay;
   const uint32_t paintsBefore = overlayPaintsAfterRender.load();
   if (!toolbarUi) toolbarUi = std::make_unique<ReaderToolbarUi>(renderer);

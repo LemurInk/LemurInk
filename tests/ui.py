@@ -143,24 +143,41 @@ def library(key, language):
 
 def typography(key, language):
     touch = key == "eego"
-    enter = ("400:TAP:95,700;950:TAP:280,390;1350:TAP:275,720;1750:TAP:150,414;" if touch else
+    enter = ("400:TAP:95,700;950:TAP:280,390;1350:TAP:275,720;" if touch else
              "400:ENTER;950:ENTER;1350:UP;1750:ENTER;")
-    back = "SWIPE:2,350,240,350,160" if touch else "BACK"
-    run(key, "text", enter+"2350:SHOT:panel.bmp;2600:"+back+";3250:"+back+";3900:SHOT:page.bmp;4200:QUIT",
-        ["Entering activity: TextSettings", "Obrazki" if language=="PL" else "Images", "This | EPUB"],
+    back = "TAP:270,175" if touch else "BACK;3150:BACK"
+    pl = language == "PL"
+    images = "Obrazki EPUB" if pl else "EPUB images"
+    spacing = "1,2×" if pl else "1.2×"
+    run(key, "text", enter+"2350:SHOT:panel.bmp;2600:"+back+";3750:SHOT:page.bmp;4000:QUIT",
+        ["Entering activity: TextSettings", images, "This | EPUB"],
         ["panel","page"], setup=lambda c:books(c,IMAGES), language=language)
     log = (out/key/language/"text/serial.log").read_text().split("Entering activity: TextSettings")[1]
-    assert "This | EPUB" in log.split("Exiting activity: TextSettings")[0]
-    assert "This | EPUB" in log.split("Exiting activity: TextSettings")[1]
-
+    preview, page = log.split("Exiting activity: TextSettings")
+    assert "This | EPUB" in preview and "This | EPUB" in page and images not in page
+    assert "14 pt" in preview and spacing in preview and "5 px" in preview
 
     if touch:
-        edits = (enter+"2250:TAP:145,495;2750:TAP:265,446;3200:SHOT:size.bmp;"
-                 "3650:TAP:160,720;4050:TAP:265,383;4500:TAP:160,720;4900:TAP:265,507;"
-                 "5400:TAP:160,720;5800:TAP:265,446;6300:SHOT:mode.bmp;6650:TAP:45,65;7300:HOME;8250:QUIT")
-        run(key,"type-restart",enter+"2300:SHOT:saved.bmp;2600:QUIT",
-            ["16 pt","Pomijaj" if language=="PL" else "Suppress","This | EPUB"],
-            ["size","mode"], launches=[edits],setup=lambda c:books(c,IMAGES),language=language)
+        applied = ["16 pt", "1,6×" if pl else "1.6×", "20 px", "Ramki" if pl else "Placeholder"]
+        # Drag from the outer half of the thumb at the minimum size.
+        edits = (enter+"1700:TAP:107,475;2050:SWIPE:98,475,345,475,300;2650:TAP:390,556;3150:TAP:370,621;"
+                 "3650:TAP:440,710;4150:SHOT:edits.bmp;4650:TAP:135,709;5200:SHOT:modes.bmp;"
+                 "5650:TAP:277,383;6150:SHOT:placeholder.bmp;6600:SWIPE:270,320,270,550,180;7400:HOME;8250:QUIT")
+        run(key,"type-restart",enter+"2600:TAP:70,365;3200:SHOT:tabs.bmp;"
+            "3550:TAP:45,80;4150:TAP:155,360;4650:SHOT:font.bmp;4950:QUIT",
+            [*applied, "This | EPUB", "Układ" if pl else "Layout"],
+            ["edits","modes","placeholder","tabs","font"], launches=[edits],setup=lambda c:books(c,IMAGES),
+            language=language)
+        folder = out/key/language/"type-restart"
+        visit = (folder/"serial.log").read_text().split("Entering activity: TextSettings")[1]
+        saved = visit.split("SCREEN: ")[1].splitlines()[0]
+        assert all(value in saved for value in applied)
+        log = (folder/"setup-0.log").read_text()
+        assert "12 pt" in log and ("Pomijaj" if pl else "Suppress") in log
+        with Image.open(folder/"edits.png") as edited:
+            # The right-hand Hide segment is filled after the tap.
+            assert edited.getpixel((405, 690)) == 0
+        assert "This | EPUB" in log.split("Exiting activity: TextSettings")[1]
 
 
 def settings(key, language):
