@@ -5,13 +5,8 @@
 #include "components/UiAppHost.h"
 #include "util/ButtonNavigator.h"
 
-// Top-anchored control center opened by a top-edge down-swipe, a status-bar tap,
-// or a button bound to "Control Center" (iOS Control Center style): a grabber,
-// the frontlight brightness/warmth sliders (on boards with a light), and a row
-// of quick-setting icons — night mode, ghost-cleanup refresh, reading
-// orientation, reader touch controls, and Bluetooth. Enabled toggles have filled
-// rounded squares; all other controls are outlined. The grabber sits
-// along the panel's bottom edge, the edge the sheet is dragged from.
+// Top sheet with optional frontlight sliders and touch shortcuts.
+// The Lyra theme places the lamp before the other shortcuts.
 class FrontlightPanelActivity final : public Activity, private UiAppHost {
   ButtonNavigator buttonNavigator;
 
@@ -49,11 +44,10 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
 
   void buildPanelScreen(UiScreen& screen);
   // One slider row: a caption line (name + live percentage) above
-  // [-] [draggable 1-bit capsule] [+], plus a lamp on/off button after the +
-  // when showToggle is set (the brightness row).
+  // a slider and step buttons. Lyra puts the lamp in the quick controls.
   void addSliderRow(UiScreen& screen, const char* label, uint8_t value, freeink::ui::ActionId sliderAction,
                     freeink::ui::ActionId stepAction, bool showToggle);
-  int computePanelBottom() const;
+  int computePanelBottom(const freeink::ui::ThemeTokens& tokens) const;
   void adjustBrightness(int delta);
   void adjustWarmth(int delta);
   void toggleLight();

@@ -108,10 +108,12 @@ a size, update the family in **Manage Fonts** or add the missing files manually.
 On devices that support vector fonts, installed TTF, OTF, and TTC families also
 appear in the picker.
 
-The selected font is used for menus, library titles, and other interface text.
+The selected font applies to menus and most interface text. In Lyra, Settings
+headings and library titles keep the built-in Noto Serif when it covers all
+characters in the title.
 The reader uses the built-in font for any characters missing from the selected
 font. If neither font covers a character, the reader skips it. Choose
-**Default** to restore the built-in menu fonts. USB Drive uses built-in fonts.
+**Default** to restore Noto Serif for menus. USB Drive uses built-in fonts.
 File Transfer switches to built-in fonts when the web server starts.
 
 ## Non-Latin Scripts Fallback in the User Interface

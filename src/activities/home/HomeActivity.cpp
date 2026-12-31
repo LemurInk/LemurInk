@@ -29,6 +29,18 @@
 #include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 
+namespace {
+constexpr int ACTION_HEIGHT = 100;
+
+Rect actionArea(const GfxRenderer& renderer, int count, int index) {
+  const auto safe = UITheme::getContentArea(renderer);
+  // Leave one column after Continue when the translated labels have room.
+  const int width = count == 2 ? safe.width / 2 : std::min(safe.width / 3, std::max(132, safe.width / 4));
+  const int x = index == 0 ? safe.x : safe.x + safe.width - (count - index) * width;
+  return Rect{x, safe.y + safe.height - ACTION_HEIGHT, width, ACTION_HEIGHT};
+}
+}  // namespace
+
 int HomeActivity::getMenuItemCount() const {
   if (primary()) return 2 + hasContinueReading;
   int count = 4;  // File Browser, Library, File transfer, Settings
@@ -309,6 +321,7 @@ void HomeActivity::onEnter() {
   const auto base = static_cast<int>(recentBooks.size());
   selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
 
+  showPrimaryFocus = !mappedInput.hasTouch() || initialMenuItem != HomeMenuItem::NONE;
   if (primary() && initialMenuItem != HomeMenuItem::NONE) {
     selectorIndex = base + (initialMenuItem == HomeMenuItem::SETTINGS_MENU);
     more = initialMenuItem != HomeMenuItem::LIBRARY && initialMenuItem != HomeMenuItem::SETTINGS_MENU;
@@ -410,11 +423,13 @@ void HomeActivity::loop() {
   // next/previous cycle is for the classic list home only.
   if (!coverGridUi) {
     buttonNavigator.onNext([this, menuCount] {
+      showPrimaryFocus = true;
       selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
       requestUpdate();
     });
 
     buttonNavigator.onPrevious([this, menuCount] {
+      showPrimaryFocus = true;
       selectorIndex = ButtonNavigator::previousIndex(selectorIndex, menuCount);
       requestUpdate();
     });
@@ -422,11 +437,13 @@ void HomeActivity::loop() {
 
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up) {
+    showPrimaryFocus = true;
     selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
     requestUpdate();
     return;
   }
   if (swipe == MappedInputManager::SwipeDir::Down) {
+    showPrimaryFocus = true;
     selectorIndex = ButtonNavigator::previousIndex(selectorIndex, menuCount);
     requestUpdate();
     return;
@@ -435,7 +452,6 @@ void HomeActivity::loop() {
   if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
     int x, y;
     const auto a = Atelier::content(renderer);
-    const int bottom = a.y + a.height - 84;
     const bool tap = mappedInput.wasScreenTapped(x, y);
     if (mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, 700) ||
         (more && mappedInput.wasReleased(MappedInputManager::Button::Back)) ||
@@ -450,11 +466,19 @@ void HomeActivity::loop() {
       return;
     }
     if (!more) {
-      if (tap && x >= a.x && x < a.x + a.width && y >= bottom && y < bottom + 84) {
-        selectorIndex = (x - a.x) * menuCount / a.width;
-        haptic_feedback::touchAction();
-        activateSelection();
-      } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      if (tap) {
+        const auto first = actionArea(renderer, menuCount, 0);
+        const auto last = actionArea(renderer, menuCount, menuCount - 1);
+        if (x >= first.x && x < last.x + last.width && y >= first.y && y < first.y + first.height) {
+          // Split the space between Continue and Library at the midpoint.
+          selectorIndex = x >= last.x ? menuCount - 1 : 0;
+          if (hasContinueReading && x < last.x && x >= (first.x + last.x) / 2) selectorIndex = 1;
+          haptic_feedback::touchAction();
+          activateSelection();
+          return;
+        }
+      }
+      if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
         activateSelection();
       } else if (hasContinueReading && mappedInput.wasReleased(MappedInputManager::Button::Back)) {
         onRecentBookSelected(recentBooks.front().path);
@@ -693,7 +717,7 @@ bool HomeActivity::primary() const { return SETTINGS.uiTheme == CrossPointSettin
 
 void HomeActivity::drawPrimary() {
   const auto a = Atelier::content(renderer);
-  const int bottom = a.y + a.height - 84;
+  const int bottom = a.y + a.height - ACTION_HEIGHT;
   const int artHeight = std::min(a.width * 4 / 5, (bottom - a.y) * 2 / 3);
   const int artWidth = std::min(a.width * 55 / 100, artHeight * 7 / 10);
   if (!recentsLoaded && hasContinueReading) {
@@ -749,8 +773,7 @@ void HomeActivity::drawPrimary() {
   const char* labels[] = {tr(STR_CONTINUE), tr(STR_LIBRARY), tr(STR_SETTINGS_TITLE)};
   for (int i = 0; i < n; ++i) {
     const int k = i + 3 - n;
-    Atelier::action(renderer, Rect{a.x + i * a.width / n, bottom, a.width / n, 84}, icons[k], labels[k],
-                    i == selectorIndex);
+    Atelier::action(renderer, actionArea(renderer, n, i), icons[k], labels[k], showPrimaryFocus && i == selectorIndex);
   }
 }
 

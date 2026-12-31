@@ -30,6 +30,7 @@ class HomeActivity final : public Activity {
   bool hasContinueReading = false;
   BookProgress progress;
   bool more = false;
+  bool showPrimaryFocus = false;
   bool missing = false;
   bool primary() const;
   void drawPrimary();

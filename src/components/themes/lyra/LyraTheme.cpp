@@ -1,6 +1,7 @@
 #include "LyraTheme.h"
 
 #include <FreeInkUIGfxRenderer.h>
+#include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <HalGPIO.h>
@@ -25,6 +26,7 @@
 #include "components/icons/folder.h"
 #include "components/icons/hotspot.h"
 #include "components/icons/library.h"
+#include "components/icons/listIcons.h"
 #include "components/icons/recent.h"
 #include "components/icons/settings2.h"
 #include "components/icons/transfer.h"
@@ -406,6 +408,48 @@ void header(const GfxRenderer& r, const char* title, bool touch) {
   r.drawText(font, a.x + inset, a.y, r.truncatedText(font, title, a.width - inset).c_str());
 }
 
+void settingsRows(freeink::ui::ListProps& props, bool touch) {
+  namespace fui = freeink::ui;
+  props.rowGap = 0;
+  props.separatorPaint = fui::Paint::dither(fui::Color::DarkGray);
+  props.rowStyles.explicitlySet = true;
+  props.selectionMarker = fui::SelectionMarker::Underline;
+  props.underlineFitsText = true;
+  props.markerThickness = touch ? 2 : 5;
+}
+
+void sectionWaves(const GfxRenderer& r, Rect a) {
+  // Heights of the three wave edges as percentages of the band, left to right.
+  static constexpr uint8_t heights[][17] = {{0, 2, 8, 17, 29, 42, 55, 65, 69, 67, 67, 71, 79, 88, 95, 99, 100},
+                                            {0, 1, 5, 11, 19, 28, 38, 46, 51, 52, 51, 54, 60, 68, 76, 80, 81},
+                                            {0, 0, 2, 6, 11, 17, 23, 28, 32, 35, 35, 36, 40, 47, 55, 61, 63}};
+  for (int x = 0; x < a.width; ++x) {
+    const int step = x * 16 / a.width;
+    const int t = x * 16 % a.width;
+    int edge[3];
+    for (int i = 0; i < 3; ++i) {
+      const auto* h = heights[i];
+      edge[i] = a.height * ((a.width - t) * h[step] + t * h[step + 1]) / (100 * a.width);
+    }
+    for (int y = 0; y < edge[0]; ++y) {
+      const bool dot = (x % 4 == 0 && y % 4 == 0) || (y < edge[1] && x % 4 == 2 && y % 4 == 2) ||
+                       (y < edge[2] && x % 2 == 0 && y % 2 == 0);
+      if (dot) r.drawPixel(a.x + x, a.y + a.height - 1 - y);
+    }
+  }
+}
+
+int sectionHeader(const GfxRenderer& r, Rect a, const char* title, int titleWidth) {
+  status(r, nullptr, false, true);
+  const int height = a.height < 580 ? 102 : 128;
+  const int start = a.width / 9;
+  const int right = a.x + a.width + LyraMetrics::values.contentSidePadding;
+  sectionWaves(r, Rect{a.x + start, a.y + 12, right - a.x - start, height - 12});
+  const int font = headingFont(r, title);
+  r.drawText(font, a.x, a.y + (height - 102) / 2, r.truncatedText(font, title, titleWidth).c_str());
+  return a.y + height;
+}
+
 void waves(const GfxRenderer& r, Rect a) {
   if (a.height < 12) return;
   // Three overlapping curves, stippled directly into the current framebuffer.
@@ -422,12 +466,21 @@ void waves(const GfxRenderer& r, Rect a) {
 }
 
 void action(const GfxRenderer& r, Rect a, UIIcon icon, const char* label, bool focused) {
-  if (focused) r.drawRoundedRect(a.x + 2, a.y + 2, a.width - 4, a.height - 4, 3, 10, true);
+  namespace fui = freeink::ui;
   const int mid = a.x + a.width / 2;
-  if (const auto* bitmap = iconForName(icon)) r.drawIcon(bitmap, mid - ICON / 2, a.y + 10, ICON);
-  const auto text = r.truncatedText(UI_10_FONT_ID, label, a.width - 14, EpdFontFamily::BOLD);
-  r.drawText(UI_10_FONT_ID, mid - r.getTextWidth(UI_10_FONT_ID, text.c_str(), EpdFontFamily::BOLD) / 2, a.y + ICON + 14,
-             text.c_str(), true, EpdFontFamily::BOLD);
+  const int left = mid - ICON / 2;
+  const int top = a.y + 16;
+  if (icon == Book || icon == Settings) {
+    fui::GfxRendererTarget target(r);
+    const auto& glyph = icon == Book ? icon_book_open_32 : icon_settings_32;
+    target.bitmap({int16_t(left), int16_t(top), ICON, ICON}, fui::bitmapFromIcon(glyph), fui::BitmapMode::Center);
+  } else if (const auto* bitmap = iconForName(icon)) {
+    r.drawIcon(bitmap, left, top, ICON);
+  }
+  const auto text = r.truncatedText(UI_10_FONT_ID, label, a.width - 12, EpdFontFamily::BOLD);
+  const int width = r.getTextWidth(UI_10_FONT_ID, text.c_str(), EpdFontFamily::BOLD);
+  r.drawText(UI_10_FONT_ID, mid - width / 2, a.y + ICON + 24, text.c_str(), true, EpdFontFamily::BOLD);
+  if (focused) r.fillRect(mid - width / 2, a.y + a.height - 12, width, 4);
 }
 
 void progress(const GfxRenderer& r, Rect a, int percent) {
@@ -439,11 +492,34 @@ void progress(const GfxRenderer& r, Rect a, int percent) {
     r.fillRect(a.x, a.y, a.width * percent / 100, a.height);
 }
 
-void cover(const GfxRenderer& r, Rect a, const std::string& thumbnail) {
+int shelfTitle(const GfxRenderer& r, Rect line, const char* title, int font) {
+  namespace fui = freeink::ui;
+  fui::GfxRendererTarget target(r);
+  target.setFont(fui::GfxRendererTarget::FONT_TITLE, font);
+  // FreeInkUI wraps into fixed scratch space. Keep the shelf's tighter line spacing.
+  fui::TextStyle style;
+  style.font = fui::GfxRendererTarget::FONT_TITLE;
+  style.maxLines = 2;
+  fui::layoutText(target, {0, 0, int16_t(line.width), 1}, title, style, [&](const char* text, fui::Rect) {
+    r.drawText(font, line.x, line.y, text);
+    line.y += line.height;
+  });
+  return line.y;
+}
+
+void cover(const GfxRenderer& r, Rect a, const std::string& thumbnail, const char* title) {
   HalFile file;
   if (!thumbnail.empty() && Storage.openFileForRead("COVER", thumbnail, file)) {
     Bitmap bitmap(file);
     if (bitmap.parseHeaders() == BmpReaderError::Ok && r.drawBitmap(bitmap, a.x, a.y, a.width, a.height)) return;
+  }
+  if (title) {
+    r.fillRect(a.x, a.y, a.width, a.height, false);
+    sectionWaves(r, Rect{a.x, a.y + a.height / 2, a.width, a.height - a.height / 2});
+    r.drawRoundedRect(a.x, a.y, a.width, a.height, 1, 3, true);
+    const int font = headingFont(r, title) == ATELIER_SERIF_FONT_ID ? ATELIER_CAPTION_FONT_ID : SMALL_FONT_ID;
+    shelfTitle(r, Rect{a.x + 5, a.y + 5, a.width - 10, 21}, title, font);
+    return;
   }
   r.fillRectDither(a.x, a.y, a.width, a.height, Color::LightGray);
   r.drawRect(a.x, a.y, a.width, a.height, true);

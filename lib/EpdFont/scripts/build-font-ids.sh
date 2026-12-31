@@ -46,21 +46,21 @@ ruby -rdigest -e 'puts [
 
 echo "#define UI_10_FONT_ID ($(
 ruby -rdigest -e 'puts [
-  "./ubuntu_10_regular.h",
-  "./ubuntu_10_bold.h",
+  "./ui_serif_10_regular.h",
+  "./ui_serif_10_bold.h",
 ].map{|f| Digest::SHA256.hexdigest(File.read(f)).to_i(16) }.sum % (2 ** 32) - (2 ** 31)'
 ))"
 
 echo "#define UI_12_FONT_ID ($(
 ruby -rdigest -e 'puts [
-  "./ubuntu_12_regular.h",
-  "./ubuntu_12_bold.h",
+  "./ui_serif_12_regular.h",
+  "./ui_serif_12_bold.h",
 ].map{|f| Digest::SHA256.hexdigest(File.read(f)).to_i(16) }.sum % (2 ** 32) - (2 ** 31)'
 ))"
 
 echo "#define SMALL_FONT_ID ($(
 ruby -rdigest -e 'puts [
-  "./ubuntu_8_regular.h",
+  "./ui_serif_8_regular.h",
 ].map{|f| Digest::SHA256.hexdigest(File.read(f)).to_i(16) }.sum % (2 ** 32) - (2 ** 31)'
 ))"
 
@@ -68,7 +68,17 @@ echo "#define ATELIER_SERIF_FONT_ID ($(
 ruby -rdigest -e 'puts Digest::SHA256.hexdigest(File.read("./atelier_serif.h")).to_i(16) % (2 ** 32) - (2 ** 31)'
 ))"
 
+echo "#define ATELIER_TITLE_FONT_ID ($(
+ruby -rdigest -e 'puts Digest::SHA256.hexdigest(File.read("./atelier_title.h")).to_i(16) % (2 ** 32) - (2 ** 31)'
+))"
+
+echo "#define ATELIER_CAPTION_FONT_ID ($(
+ruby -rdigest -e 'puts ["./atelier_caption.h", "./atelier_caption_italic.h"].map{|f| Digest::SHA256.hexdigest(File.read(f)).to_i(16) }.sum % (2 ** 32) - (2 ** 31)'
+))"
+
 FONT_ID_NAMES=(
+  ATELIER_TITLE_FONT_ID
+  ATELIER_CAPTION_FONT_ID
   ATELIER_SERIF_FONT_ID
   NOTOSANS_12_FONT_ID
   NOTOSANS_14_FONT_ID

@@ -14,10 +14,11 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
-#include "components/UIThemeTokens.h"
 #include "components/icons/customListIcons.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/readerToolbarIcons.h"
+#include "components/themes/lyra/LyraSlider.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "util/SlideSwitch.h"
 
 namespace fui = freeink::ui;
@@ -30,10 +31,8 @@ constexpr fui::ActionId ACTION_BRIGHTNESS_STEP = 4;
 constexpr fui::ActionId ACTION_WARMTH_STEP = 5;
 constexpr fui::ActionId ACTION_TILE = 6;  // value = tile index
 
-// iOS-style geometry. The panel is a card hanging from the top of the screen:
-// a grabber, full-width slider pills, then a row of quick-setting icons. The chrome
-// itself is fui::sheet / fui::sliderRow; these constants only
-// size the bands, and computePanelBottom() mirrors them.
+constexpr int16_t kCaptionHeight = 40;
+constexpr int16_t kQuickGap = 12;
 constexpr int16_t kPanelSideMargin = 16;
 constexpr int16_t kGrabberHeight = 5;     // fui::SheetProps default, mirrored here
 constexpr int16_t kSliderRowHeight = 56;  // the pill itself (finger-sized)
@@ -43,12 +42,13 @@ constexpr int16_t kQuickIconSize = 32;
 // alike (both repeat while held), so a level can be set exactly.
 constexpr int BRIGHTNESS_STEP = 1;
 // The dimmest setting is 1%, not 0: turning the light off is what the lamp
-// button next to the slider is for, so a 0% "on" level would only be a second,
+// button is for, so a 0% "on" level would only be a second,
 // worse way to reach the same place.
 constexpr uint8_t MIN_BRIGHTNESS = 1;
 
-uint8_t percentFromPermille(const int16_t permille) {
-  int value = (static_cast<int>(permille) * 100 + 500) / 1000;
+uint8_t sliderPercent(const fui::ActionEvent& event) {
+  if (event.value > 1) return Atelier::sliderPosition(event, 100);  // Lyra supplies the track width.
+  int value = (static_cast<int>(event.dragPermille) * 100 + 500) / 1000;
   if (value < 0) value = 0;
   if (value > 100) value = 100;
   return static_cast<uint8_t>(value);
@@ -111,7 +111,7 @@ void FrontlightPanelActivity::onExit() {
 void FrontlightPanelActivity::onBrightnessEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<FrontlightPanelActivity*>(user);
   if (event.dragPermille < 0) return;
-  self->brightness = std::max(MIN_BRIGHTNESS, percentFromPermille(event.dragPermille));
+  self->brightness = std::max(MIN_BRIGHTNESS, sliderPercent(event));
   Frontlight.setBrightness(self->brightness);
   if (!self->lightOn && !slideSwitchOwnsLight()) {
     self->lightOn = true;
@@ -123,7 +123,7 @@ void FrontlightPanelActivity::onBrightnessEvent(const fui::ActionEvent& event, v
 void FrontlightPanelActivity::onWarmthEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<FrontlightPanelActivity*>(user);
   if (event.dragPermille < 0) return;
-  self->warmth = percentFromPermille(event.dragPermille);
+  self->warmth = sliderPercent(event);
   Frontlight.setWarmth(self->warmth);
 }
 
@@ -283,8 +283,7 @@ void FrontlightPanelActivity::loop() {
                                        [this] { adjustBrightness(BRIGHTNESS_STEP); });
 }
 
-int FrontlightPanelActivity::computePanelBottom() const {
-  const auto tokens = uiThemeTokens(uiTarget);
+int FrontlightPanelActivity::computePanelBottom(const fui::ThemeTokens& tokens) const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int16_t lineHeight = uiTarget.lineHeight(tokens.smallText.font);
   // Slim battery band + the air around it (mirrors buildPanelScreen).
@@ -320,6 +319,31 @@ void FrontlightPanelActivity::addSliderRow(UiScreen& screen, const char* label, 
   char pct[8];
   snprintf(pct, sizeof(pct), "%u%%", static_cast<unsigned>(value));
 
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    auto& target = screen.target();
+    const auto black = fui::Paint::solid(fui::Color::Black);
+    const auto caption = screen.takeTop(kCaptionHeight);
+    auto style = screen.theme().bodyText;
+    style.bold = true;
+    target.text(fui::makeRect(caption.x, caption.y, caption.width - 90, caption.height), label, style);
+    style.align = fui::TextAlign::Right;
+    target.text(fui::makeRect(caption.right() - 90, caption.y, 90, caption.height), pct, style);
+
+    const auto band = screen.takeTop(kSliderRowHeight);
+    Atelier::slider(screen, band, value, 100, sliderAction);
+    constexpr int stepWidth = Atelier::SLIDER_INSET - Atelier::THUMB_RADIUS;
+    const int cy = band.y + band.height / 2 - 2;
+    for (int step : {-BRIGHTNESS_STEP, BRIGHTNESS_STEP}) {
+      const int x = step < 0 ? band.x : band.right() - stepWidth;
+      const int cx = x + stepWidth / 2;
+      target.fill(fui::makeRect(cx - 10, cy - 1, 21, 3), black);
+      if (step > 0) target.fill(fui::makeRect(cx - 1, cy - 10, 3, 21), black);
+      screen.frame().hit(fui::makeRect(x, band.y, stepWidth, band.height), stepAction, step, fui::InputTouch);
+    }
+    target.fill(fui::makeRect(band.x, band.bottom() - 1, band.width, 1), black);
+    return;
+  }
+
   // rowProps is a member (fui::SliderRowProps embeds a 324-byte StyleSet, well
   // past the 256-byte budget a local gets — AGENTS.md). Every field that
   // varies between the two rows is reassigned here; the rest keep their
@@ -350,22 +374,28 @@ void FrontlightPanelActivity::addSliderRow(UiScreen& screen, const char* label, 
 void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
   const auto& theme = screen.theme();
 
-  // Sheet chrome first: the card body, the 2px rule along its bottom edge, and
-  // the grabber on the edge the sheet is dragged from. Screen::sheet() also
-  // clamps the content area to the sheet, so every band below lays out inside
-  // it. (No header: the panel is a floating card, and its own grabber says
-  // what it is.)
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
   fui::SheetProps sheetProps;
-  // Keep equal padding above and below the grabber.
-  sheetProps.grabberMargin = static_cast<int16_t>(theme.spaceLg + theme.spaceMd);
-  sheetProps.grabberInset = sheetProps.grabberMargin;
-  screen.sheet(sheetProps, static_cast<int16_t>(panelBottom));
-  screen.insetContent(fui::Insets{0, kPanelSideMargin, 0, kPanelSideMargin});
-
-  // Reuse the exact battery renderer and header rectangle used by Home. Call
-  // the base implementation directly because RoundedRaff suppresses its
-  // untitled Home header.
-  {
+  if (lyra) {
+    sheetProps.ruleWidth = 1;
+    sheetProps.grabberWidth = 52;
+    sheetProps.grabberInset = 12;
+    sheetProps.grabber = fui::Paint::dither(fui::Color::DarkGray);
+    const int rows = Frontlight.present() ? (Frontlight.hasColorTemperature() ? 2 : 1) : 0;
+    const int height = Atelier::STATUS + rows * (kCaptionHeight + kSliderRowHeight) +
+                       (mappedInput.hasTouch() ? kQuickGap + kQuickControlSize : 0) + sheetProps.grabberMargin +
+                       sheetProps.grabberHeight + sheetProps.grabberInset;
+    const auto body = screen.sheet(sheetProps, height);
+    panelBottom = body.y + height;
+    constexpr int pad = LyraMetrics::values.contentSidePadding;
+    screen.insetContent(fui::Insets{Atelier::STATUS, pad, 0, pad});
+    Atelier::status(renderer);
+  } else {
+    sheetProps.grabberMargin = static_cast<int16_t>(theme.spaceLg + theme.spaceMd);
+    sheetProps.grabberInset = sheetProps.grabberMargin;
+    panelBottom = computePanelBottom(theme);
+    screen.sheet(sheetProps, static_cast<int16_t>(panelBottom));
+    screen.insetContent(fui::Insets{0, kPanelSideMargin, 0, kPanelSideMargin});
     const auto& metrics = UITheme::getInstance().getMetrics();
     screen.spacer(theme.spaceMd);
     const int16_t bandH = std::max<int16_t>(static_cast<int16_t>(metrics.batteryHeight),
@@ -382,19 +412,27 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
     if (Frontlight.hasColorTemperature()) {
       addSliderRow(screen, tr(STR_WARMTH), warmth, ACTION_WARMTH, ACTION_WARMTH_STEP, /*showToggle=*/false);
     }
-    screen.spacer(theme.spaceSm);
+    if (!lyra) screen.spacer(theme.spaceSm);
   }
 
   // Match the reader toolbar's equal icon slots; the full slot is the touch target.
   if (mappedInput.hasTouch()) {
-    const int tileCount = bleturner::status().compiledIn ? kTileCount : kTileCount - 1;
-    const fui::BitmapRef icons[kTileCount] = {
-        fui::bitmapFromIcon(icon_moon_32), fui::bitmapFromIcon(icon_refresh_cw_32),
-        fui::bitmapFromIcon(icon_reader_text_24), fui::bitmapFromIcon(icon_pointer_32),
-        fui::bitmapFromIcon(SETTINGS.ble.enabled ? icon_bluetooth_32 : icon_bluetooth_off_32)};
-    const bool enabled[kTileCount] = {SETTINGS.screenInverted != 0, false, false,
-                                      SETTINGS.touchReaderControls != CrossPointSettings::TOUCH_READER_OFF,
-                                      SETTINGS.ble.enabled != 0};
+    if (lyra) screen.spacer(kQuickGap);
+    const bool showLamp = lyra && Frontlight.present() && !slideSwitchOwnsLight();
+    const int tileCount = (bleturner::status().compiledIn ? kTileCount : kTileCount - 1) + showLamp;
+    const fui::BitmapRef icons[kTileCount + 1] = {
+        fui::bitmapFromIcon(icon_moon_32),
+        fui::bitmapFromIcon(icon_refresh_cw_32),
+        fui::bitmapFromIcon(icon_reader_text_24),
+        fui::bitmapFromIcon(icon_pointer_32),
+        fui::bitmapFromIcon(SETTINGS.ble.enabled ? icon_bluetooth_32 : icon_bluetooth_off_32),
+        fui::bitmapFromIcon(icon_sun_32)};
+    const bool enabled[kTileCount + 1] = {SETTINGS.screenInverted != 0,
+                                          false,
+                                          false,
+                                          SETTINGS.touchReaderControls != CrossPointSettings::TOUCH_READER_OFF,
+                                          SETTINGS.ble.enabled != 0,
+                                          lightOn};
     static constexpr fui::Rotation rotations[] = {fui::Rotation::None, fui::Rotation::CCW90, fui::Rotation::R180,
                                                   fui::Rotation::CW90};
     // The underline rotates around the same 32px square as the toolbar's T.
@@ -404,13 +442,18 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
     const int preview = (SETTINGS.orientation + orientationCount - renderer.getOrientation()) % orientationCount;
     const fui::Rect row = screen.takeTop(kQuickControlSize);
     const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
-    for (int id = 0; id < tileCount; ++id) {
-      const int16_t left = static_cast<int16_t>(row.x + row.width * id / tileCount);
-      const int16_t right = static_cast<int16_t>(row.x + row.width * (id + 1) / tileCount);
+    for (int i = 0; i < tileCount; ++i) {
+      // The lamp leads the Lyra row without changing the existing quick action IDs.
+      const int id = showLamp && i == 0 ? kTileCount : i - showLamp;
+      const int16_t left = static_cast<int16_t>(row.x + row.width * i / tileCount);
+      const int16_t right = static_cast<int16_t>(row.x + row.width * (i + 1) / tileCount);
       const fui::Rect slot{left, row.y, static_cast<int16_t>(right - left), row.height};
       const fui::Rect control{static_cast<int16_t>(slot.x + (slot.width - kQuickControlSize) / 2), row.y,
                               kQuickControlSize, kQuickControlSize};
-      if (enabled[id]) {
+      if (lyra) {
+        screen.target().fill(control, enabled[id] ? ink : fui::Paint::dither(fui::Color::LightGray),
+                             kQuickControlSize / 2);
+      } else if (enabled[id]) {
         screen.target().fill(control, ink, theme.controlRadius);
       } else {
         screen.target().stroke(control, ink, 2, theme.controlRadius);
@@ -428,6 +471,10 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
                              ink);
       }
       // A tile whose function the slide switch owns shows its state but takes no tap.
+      if (id == kTileCount) {
+        screen.frame().hit(slot, ACTION_TOGGLE, 0, fui::InputTouch);
+        continue;
+      }
       const bool switchOwned = (id == 0 && slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE)) ||
                                (id == 3 && slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_TOUCH_CONTROLS));
       if (!switchOwned) screen.frame().hit(slot, ACTION_TILE, static_cast<int16_t>(id), fui::InputTouch);
@@ -436,10 +483,6 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
 }
 
 void FrontlightPanelActivity::render(RenderLock&&) {
-  panelBottom = computePanelBottom();
-
-  // fui::sheet draws the card body, its bottom rule, and the grabber during
-  // renderUi(); the battery band at the card's top is part of the screen build.
   renderUi();
 
   // A tile that rewrote the whole frame (night mode) re-drives every pixel

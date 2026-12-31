@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix="atelier-trial-") as work:
     card = Path(work) / "fs_"
     cache = card / ".crosspoint"
     cache.mkdir(parents=True)
-    (cache / "settings.json").write_text('{"language":"PL"}')
+    (cache / "settings.json").write_text('{"language":"PL","clockShowHeader":1}')
     books(card, RIVER)
     routes = Path(work) / "routes.json"
     routes.write_text('{"unmatched":"fail","routes":[]}')

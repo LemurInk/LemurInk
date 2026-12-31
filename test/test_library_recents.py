@@ -45,15 +45,18 @@ def run_case(simulator, artifacts, name, theme, current_crash, script, expected_
     assert result.returncode == 0, f"{name}: simulator failed; see {log}"
     screens = [line for line in log.read_text(errors="replace").splitlines() if "SCREEN:" in line]
     library_screens = [line for line in screens if "| Library | Recent | Authors | Titles |" in line]
-    library_screens = [" | ".join(x for x in line.split(" | ") if x != "Not started") for line in library_screens]
     if theme == 1:
         assert library_screens, f"{name}: no Library screen; see {log}"
         assert all("crash_report" not in line and "My Clippings" not in line for line in library_screens), log
+        # Each synthetic cover repeats the title of its row.
+        titles = library_screens[0].split(" | ")[5:]
+        if titles and titles[-1].endswith(" books"):
+            assert titles.pop() == "1/3 books", library_screens[0]
         if name == "library-no-pins":
-            assert sorted(library_screens[0].split(" | ")[5:-1]) == ["Alpha.txt", "Beta.txt", "Gamma.txt"], library_screens[0]
-            assert library_screens[0].endswith("1/3 books"), library_screens[0]
+            assert titles.count("Not started") == 3, titles
+            assert {x for x in titles if x.endswith(".txt")} == {"Alpha.txt", "Beta.txt", "Gamma.txt"}, titles
         else:
-            assert "Alpha | Beta | Gamma | 1/3 books" in library_screens[0], library_screens[0]
+            assert titles == ["Alpha", "Alpha", "Beta", "Beta", "Gamma", "Gamma"], titles
     if current_crash:
         assert any("100%" in line and "crash_report" in line for line in screens), log
     saved_paths = [book["path"] for book in json.loads((cache / "recent.json").read_text())["books"]]
@@ -63,11 +66,11 @@ def run_case(simulator, artifacts, name, theme, current_crash, script, expected_
         assert saved_paths == ["/" + path for path in recent_paths if path != "Beta.txt"], saved_paths
         if name == "library-remove":
             assert all((root / path).is_file() for path in paths), "Remove from recents deleted a file"
-            assert any("Alpha | Gamma | Beta" in line for line in library_screens), log
+            assert any("Alpha | Alpha | Gamma | Gamma | Beta.txt" in line for line in library_screens), log
         else:
             assert not (root / "Beta.txt").exists(), "Delete kept the selected file"
             assert all((root / path).is_file() for path in paths if path != "Beta.txt"), "Delete removed another file"
-            assert "Alpha | Gamma |" in library_screens[-1] and "Beta" not in library_screens[-1], log
+            assert "Alpha | Alpha | Gamma | Gamma" in library_screens[-1] and "Beta" not in library_screens[-1], log
     elif name == "library-no-pins":
         assert saved_paths == ["/" + path for path in recent_paths], saved_paths
         assert all((root / path).is_file() for path in paths), "Filtering changed files"
@@ -93,7 +96,7 @@ def main():
     deleted = ("750:ENTER:1200;750:WAIT:SCREEN:.*Beta.*Open.*Remove from Recents;"
                "250:DOWN;500:DOWN;750:ENTER;750:WAIT:Entering activity: Confirmation;"
                "250:DOWN;500:ENTER;500:WAIT:SCREEN:.*Library.*Alpha.*Gamma;250:QUIT")
-    no_pins = enter_library + "750:WAIT:SCREEN:.*Library.*3 books;250:QUIT"
+    no_pins = enter_library + "750:WAIT:SCREEN:.*Library.*Alpha[.]txt;250:QUIT"
     grid = r"0:WAIT:SCREEN: 100% \| Alpha;250:DOWN;500:ENTER;500:WAIT:SCREEN:.*Beta\.txt;250:QUIT"
     current = (r"0:WAIT:SCREEN: 100% \| crash_report;250:DOWN;500:DOWN;750:ENTER;"
                r"750:WAIT:SCREEN:.*Beta\.txt;250:QUIT")

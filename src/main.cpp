@@ -23,7 +23,10 @@
 #include <VectorFontSupport.h>
 #include <WiFi.h>
 #include <XteinkDetect.h>
+#include <builtinFonts/atelier_caption.h>
+#include <builtinFonts/atelier_caption_italic.h>
 #include <builtinFonts/atelier_serif.h>
+#include <builtinFonts/atelier_title.h>
 
 #ifdef CROSSPOINT_PACKED_BUILTIN_FONTS
 #include <BuiltinFontsShared.generated.h>
@@ -105,6 +108,11 @@ static constexpr unsigned long kWifiDebugConnectTimeoutMs = 30000;
 static std::unique_ptr<CrossPointWebServer> debugWebServer;
 
 // Fonts
+EpdFont titleFace(&atelier_title);
+EpdFontFamily titleFamily(11, &titleFace);
+EpdFont captionFace(&atelier_caption);
+EpdFont captionItalic(&atelier_caption_italic);
+EpdFontFamily captionFamily(8, &captionFace, nullptr, &captionItalic);
 EpdFont headingFace(&atelier_serif);
 EpdFontFamily headingFamily(18, &headingFace);
 EpdFont notosans14RegularFont(&notosans_14_regular);
@@ -136,32 +144,32 @@ EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFo
 #endif  // OMIT_FONTS
 
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
-#include <builtinFonts/ubuntu_12_regular_2bit.h>
-#include <builtinFonts/ubuntu_15_bold_2bit.h>
-#include <builtinFonts/ubuntu_15_regular_2bit.h>
-#include <builtinFonts/ubuntu_18_bold_2bit.h>
-#include <builtinFonts/ubuntu_18_regular_2bit.h>
+#include <builtinFonts/ui_serif_12_regular_2bit.h>
+#include <builtinFonts/ui_serif_15_bold_2bit.h>
+#include <builtinFonts/ui_serif_15_regular_2bit.h>
+#include <builtinFonts/ui_serif_18_bold_2bit.h>
+#include <builtinFonts/ui_serif_18_regular_2bit.h>
 
-EpdFont smallFont(&ubuntu_12_regular_2bit);
+EpdFont smallFont(&ui_serif_12_regular_2bit);
 EpdFontFamily smallFontFamily(12, &smallFont);
 
-EpdFont ui10RegularFont(&ubuntu_15_regular_2bit);
-EpdFont ui10BoldFont(&ubuntu_15_bold_2bit);
+EpdFont ui10RegularFont(&ui_serif_15_regular_2bit);
+EpdFont ui10BoldFont(&ui_serif_15_bold_2bit);
 EpdFontFamily ui10FontFamily(15, &ui10RegularFont, &ui10BoldFont);
 
-EpdFont ui12RegularFont(&ubuntu_18_regular_2bit);
-EpdFont ui12BoldFont(&ubuntu_18_bold_2bit);
+EpdFont ui12RegularFont(&ui_serif_18_regular_2bit);
+EpdFont ui12BoldFont(&ui_serif_18_bold_2bit);
 EpdFontFamily ui12FontFamily(18, &ui12RegularFont, &ui12BoldFont);
 #else
-EpdFont smallFont(&ubuntu_8_regular);
+EpdFont smallFont(&ui_serif_8_regular);
 EpdFontFamily smallFontFamily(8, &smallFont);
 
-EpdFont ui10RegularFont(&ubuntu_10_regular);
-EpdFont ui10BoldFont(&ubuntu_10_bold);
+EpdFont ui10RegularFont(&ui_serif_10_regular);
+EpdFont ui10BoldFont(&ui_serif_10_bold);
 EpdFontFamily ui10FontFamily(10, &ui10RegularFont, &ui10BoldFont);
 
-EpdFont ui12RegularFont(&ubuntu_12_regular);
-EpdFont ui12BoldFont(&ubuntu_12_bold);
+EpdFont ui12RegularFont(&ui_serif_12_regular);
+EpdFont ui12BoldFont(&ui_serif_12_bold);
 EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
 #endif
 
@@ -764,6 +772,8 @@ void setupDisplayAndFonts(bool seamless = false) {
   fontCacheManager.setFontDecompressor(&fontDecompressor);
   renderer.setFontCacheManager(&fontCacheManager);
   renderer.insertFont(ATELIER_SERIF_FONT_ID, headingFamily);
+  renderer.insertFont(ATELIER_TITLE_FONT_ID, titleFamily);
+  renderer.insertFont(ATELIER_CAPTION_FONT_ID, captionFamily);
   renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily);
 #ifndef OMIT_FONTS
   renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily);

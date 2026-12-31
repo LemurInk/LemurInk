@@ -78,8 +78,8 @@ Alternatively, while reading a book, press the **Confirm** button to open the re
 
 The Control Center is available on all touch devices. Devices with a frontlight also show light controls. The X4 Pro has adjustable brightness and warmth; the Paper Mono has adjustable brightness only.
 
-* **Open the panel:** Swipe down from the top edge of the screen, from almost any screen (Home, Browse Files, Reading Mode, etc.). You can also tap the status bar on Home, Browse Files, or Settings. On devices with a frontlight, drag the brightness slider (and the warmth slider, where available) to adjust the light live, or tap the sun icon to turn it on or off.
-* **Quick controls:** The panel has one row of icons: moon for night mode, circular arrows to refresh the screen, an underlined **T** to cycle reading direction, and the Settings Controls pointer to toggle reader touch controls. On builds with Bluetooth support, a fifth button enables or disables the Bluetooth page turner. Its crossed-out icon means disabled. The **T** rotates with the selected direction. A filled toggle means enabled; an outlined toggle means disabled. Refresh and direction always have outlines. Turning reader touch controls off leaves the panel usable. It also stops a center tap from opening the reader menu; swipe down from the top edge to turn touch controls back on. Bluetooth reconnection follows the normal rules after you close the panel; enabling it does not pair a new remote.
+* **Open the panel:** Swipe down from the top edge of the screen, from almost any screen (Home, Browse Files, Reading Mode, etc.). You can also tap the status bar on Home, Browse Files, or Settings. On devices with a frontlight, drag the brightness slider (and the warmth slider, where available) to adjust the light live. Tap − or + to change a level by one percentage point. Tap the sun to turn the light on or off. In Lyra the sun is the first shortcut. Other themes put it beside the brightness slider. A physical switch assigned to the light replaces the sun button.
+* **Quick controls:** The panel has one row of icons: moon for night mode, circular arrows to refresh the screen, an underlined **T** to cycle reading direction, and the pointer icon to toggle reader touch controls. On builds with Bluetooth support, an extra button enables or disables the Bluetooth page turner. Its crossed-out icon means disabled. The **T** rotates with the selected direction. A solid fill marks an enabled toggle. Other buttons have a dotted background in Lyra and an outline in other themes. Turning reader touch controls off leaves the panel usable. It also stops a center tap from opening the reader menu; swipe down from the top edge to turn touch controls back on. Bluetooth reconnection follows the normal rules after you close the panel; enabling it does not pair a new remote.
 * **Edge swipes:** On devices with a frontlight, with **Settings → Controls → Taps and gestures → Edge Swipes for Light** turned on, slide a finger up or down along the left edge of the screen to change the brightness, and along the right edge to change the warmth where available. Start the slide away from the top and bottom of the screen. The slide works only while reading and while the light is on, and it never turns the light on or off. The setting is off by default.
 * **Quick toggle:** On devices with a frontlight, set **Settings → Controls → Power button → Double click** to **Frontlight** (the default on X4 Pro and EEGO A4), then double-click the **Power** button to turn the frontlight on or off instantly, without opening the panel.
 
@@ -118,7 +118,7 @@ When the latest file is missing, restore the card or choose another title in Lib
 
 ### 3.2 Reading Mode
 
-In Lyra, the wave motif appears only on Home. Reading starts directly below the status strip. Your status bar preferences control whether it shows a title. The percentage measures the whole book through the end of the displayed page. The two numbers beside **Ch.** count pages in the current chapter. They can change when you change type size. Unknown counts are omitted. See [Reading Mode](#4-reading-mode) for navigation.
+In Lyra, the wave motif appears on Home, Library and Settings. Reading starts directly below the status strip. Your status bar preferences control whether it shows a title. The percentage measures the whole book through the end of the displayed page. The two numbers beside **Ch.** count pages in the current chapter. They can change when you change type size. Unknown counts are omitted. See [Reading Mode](#4-reading-mode) for navigation.
 
 In Lyra, open **Text Settings** in the reader menu or tap **Text** in the toolbar. The bottom panel previews a passage from the current page. If the page has no text, the reader uses a translated sample.
 
@@ -138,7 +138,7 @@ The Browse Files screen acts as a file and folder browser. The full path to the 
 
 ### 3.4 Library Screen
 
-The Library indexes up to 4,096 supported books on the SD card and shows their titles and authors without requiring you to remember their folders. Its three tabs provide different views. In Lyra the active tab is underlined. The three bars beside Search show the sort direction. Tap them to reverse it. Returning from a book restores its selection, search and sort order while the device stays on. Use **Clear search** after a miss or **Browse Files** if the index is empty.
+The Library indexes up to 4,096 supported books on the SD card and shows their titles and authors without requiring you to remember their folders. Its three tabs provide different views. In Lyra the active tab is underlined. Books without a thumbnail show a cover with their title. Rows show reading progress as a bar and percentage when available. The three bars beside Search show the sort direction. Tap them to reverse it. Returning from a book restores its selection, search and sort order while the device stays on. Use **Clear search** after a miss or **Browse Files** if the index is empty.
 
 - **Recent** shows the books you opened most recently (up to ten) at the top, followed by the rest of the library ordered by when each file arrived on the card. Down shows the newest first; up shows the oldest files first, without the opened books on top. With **Hide New Files in Recent** turned on, the tab lists only the books you opened: down shows the most recently opened first, and up shows the least recently opened first. The setting applies only while no search is active; search results include books you have not opened.
 - **Authors** groups books by author. Up sorts A-Z and down sorts Z-A.
@@ -155,9 +155,9 @@ On a button-only device:
 - In the Title or Author views, hold **Confirm** on a book to collapse the list to its letter or author groups. The matching group remains selected. Press **Confirm** to enter a group, or **Back** to restore the exact book and position you came from.
 - While a search is active in the Title or Author views, hold **Confirm** on a book to delete it. Press **Back** to clear the search.
 
-On a touch device, tap tabs, books, and the Search icon directly. Tap the active tab again to reverse its sort direction. Swipe up or down to scroll. Long-press a book in the Recent view to open its options. Long-press a book in a Title or Author view to collapse to the group list, then tap a group to expand it. Swipe a row sideways to reveal a delete button. Tap the refresh icon in the header to rebuild the index.
+On a touch device, tap tabs, books, and the Search icon directly. Tap the active tab again to reverse its sort direction. Swipe up or down to scroll. Long-press a book in the Recent view to open its options. Long-press a book in a Title or Author view to collapse to the group list, then tap a group to expand it. Swipe a row sideways to reveal a delete button. In Lyra, tap the heading to go back or hold it to rebuild the index. Other themes have a refresh icon in the header.
 
-The index is created automatically the first time the Library is opened, and it is rebuilt after books are added through file transfer. To pick up other file changes or updated metadata, choose **Refresh Library** from a Recent book's options, or tap the refresh icon on a touch device. **Settings → Library → Refresh Library** does the same from any device, including when the Library shows no books. The **Use Book Metadata** setting controls whether the index reads titles and authors stored inside books.
+The index is created automatically the first time the Library is opened, and it is rebuilt after books are added through file transfer. To pick up other file changes or updated metadata, choose **Refresh Library** from a Recent book's options. **Settings → Library → Refresh Library** does the same from any device, including when the Library shows no books. The **Use Book Metadata** setting controls whether the index reads titles and authors stored inside books.
 
 ### 3.5 File Transfer Screen
 
@@ -220,7 +220,7 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 
 ### 3.6 Settings
 
-The version appears under the PocketInk wordmark. Start with **Display**, **Controls**, **Sync**, **Import books**, **System** or **Connectivity**. Scroll for **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. Available controls depend on the hardware.
+Lyra shows the installed version beside the PocketInk wordmark. On short screens both appear in the header. Tap the heading to go back. Start with **Display**, **Controls**, **Sync**, **Import books**, **System** or **Connectivity**. Scroll for **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. Available controls depend on the hardware.
 
 Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
@@ -274,7 +274,7 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "Lyra Extended" - Lyra, but displays 3 books instead of 1 on the **[Home Screen](#31-home-screen)**
   - "RoundedRaff" - A rounded theme with additional visual styling
 
-- **UI Font**: Choose the font used for menus, library titles, and other interface text. See [Menu Fonts](docs/sd-card-fonts.md#menu-fonts) for supported files and sizes.
+- **UI Font**: Default uses the built-in Noto Serif for menus and interface text. You can select an SD card font here without changing the book font. See [Menu Fonts](docs/sd-card-fonts.md#menu-fonts) for supported files and sizes.
 
 - **Sunlight Fading Fix**: Configure whether to enable a software-fix for the issue where white X4 models may fade when used in direct sunlight:
   
@@ -670,7 +670,7 @@ Transparent overlay files are intentionally separate from normal sleep images. R
 
 ### 3.8 Custom Fonts (SD Card)
 
-Noto Serif and OpenDyslexic are optional SD card fonts. Install `NotoSerif` to use
+For book text, Noto Serif and OpenDyslexic are optional SD card fonts. Install `NotoSerif` to use
 the former built-in serif family. On upgrade, an existing Noto Serif selection
 uses `NotoSerif` if installed; otherwise, the reader switches to Noto Sans. After
 installing the family later, select it in **Settings → Reader → Font Family**.

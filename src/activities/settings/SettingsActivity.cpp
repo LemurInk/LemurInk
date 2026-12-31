@@ -42,6 +42,7 @@
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 #include "util/PluginEvents.h"
 
@@ -761,8 +762,17 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   return "";
 }
 
+void SettingsActivity::drawChrome() {
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    Atelier::header(renderer, headerTitle(), mappedInput.hasTouch());
+  } else {
+    UiListActivity::drawChrome();
+  }
+}
+
 void SettingsActivity::buildScreen(UiScreen& screen) {
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
+  screen.setContentMarginFromScreen(lyra ? safeAreaContentMargin(renderer) : fullWidthContentMargin());
 
   // rowItems_ (label/actionValue) was built by rebuildRowItems(); only the
   // live value text needs refreshing here, by assigning into the existing
@@ -792,7 +802,13 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
   // maxLines also marks smallText as explicit so the list does not replace it with bodyText.
   props.labelText = mappedInput.hasTouch() ? screen.theme().bodyText : screen.theme().smallText;
   props.labelText.maxLines = 2;
+  if (lyra) {
+    Atelier::settingsRows(props, mappedInput.hasTouch());
+    props.labelText.bold = true;
+    props.balanceWrappedLabelWithValue = false;
+  }
   syncListViewport(screen, props);
+  if (lyra) props.partialTrailingRow = false;
   screen.list(props);
 }
 

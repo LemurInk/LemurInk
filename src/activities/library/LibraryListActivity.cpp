@@ -774,6 +774,7 @@ void LibraryListActivity::searchActionTrampoline(const fui::ActionEvent&, void* 
 }
 
 void LibraryListActivity::backActionTrampoline(const fui::ActionEvent& event, void* user) {
+  if (event.longPress) return static_cast<LibraryListActivity*>(user)->promptRebuildIndex();
   if (event.value == 1) return static_cast<LibraryListActivity*>(user)->remedy();
   static_cast<LibraryListActivity*>(user)->handleBackAction();
 }
@@ -794,8 +795,15 @@ bool LibraryListActivity::rowTextFor(const int entry, std::string& title, std::s
   if (entry < pinnedCount()) {
     const RecentBook* book = storeBook(entry);
     if (!book) return false;
-    title = book->title.empty() ? FsHelpers::getFileNameWithoutExtension(book->path) : book->title;
-    author = book->author;
+    // Bound the visible copies of recent metadata to the same byte limit as indexed records.
+    const auto displayBytes = [](const std::string& value) {
+      return value.size() > 255 ? utf8SafeTruncateBuffer(value.data(), 255) : static_cast<int>(value.size());
+    };
+    if (book->title.empty())
+      title = FsHelpers::getFileNameWithoutExtension(book->path);
+    else
+      title.assign(book->title, 0, displayBytes(book->title));
+    author.assign(book->author, 0, displayBytes(book->author));
     if (fileName) *fileName = book->path;
     return true;
   }
@@ -1105,42 +1113,34 @@ void LibraryListActivity::remedy() {
 void LibraryListActivity::buildShelf(UiScreen& screen) {
   const auto a = Atelier::content(renderer, true);
   const int right = a.x + a.width, y = a.y;
-  Atelier::status(renderer, nullptr, false, true);
+  const int top = Atelier::sectionHeader(renderer, a, headerTitle(), a.width - 116);
+  const int tabY = top - 52;
+  const int midY = (y + tabY) / 2;
+  screen.frame().hit({int16_t(a.x - 8), int16_t(y), int16_t(a.width - 104), int16_t(tabY - y)}, ACTION_BACK, 0,
+                     fui::InputTouch | fui::InputLongPress);
   auto hit = [&](int x, int top, int width, int height, fui::ActionId action, int value = 0) {
     screen.frame().hit(fui::Rect{int16_t(x), int16_t(top), int16_t(width), int16_t(height)}, action, value,
                        fui::InputTouch);
   };
-  if (mappedInput.hasTouch()) {
-    hit(a.x - 10, y, 44, 58, ACTION_BACK);
-    renderer.drawLine(a.x + 14, y + 16, a.x + 3, y + 28, 3, true);
-    renderer.drawLine(a.x + 3, y + 28, a.x + 14, y + 40, 3, true);
-  }
-  const int x = a.x + (mappedInput.hasTouch() ? 34 : 0);
-  const int font = Atelier::headingFont(renderer, headerTitle());
-  renderer.drawText(font, x, y, renderer.truncatedText(font, headerTitle(), right - x - 163).c_str());
-  hit(right - 162, y, 54, 56, ACTION_REBUILD);
-  renderer.drawIcon(icon_refresh_cw_32_bits, right - 151, y + 10, 32);
-  hit(right - 108, y, 54, 56, ACTION_TAB, activeTab());
+  hit(right - 112, y, 56, tabY - y, ACTION_SEARCH);
+  uiTarget.bitmap({int16_t(right - 100), int16_t(midY - 16), 32, 32}, fui::bitmapFromIcon(icon_search_32),
+                  fui::BitmapMode::Center);
+  hit(right - 56, y, 56, tabY - y, ACTION_TAB, activeTab());
   for (int j = 0; j < 3; j++)
-    renderer.fillRect(right - 97, y + 16 + j * 9, 32 - 9 * (isDescending(sortOrder) ? j : 2 - j), 3);
-  hit(right - 54, y, 54, 56, ACTION_SEARCH);
-  renderer.drawIcon(icon_search_32_bits, right - 43, y + 10, 32);
-  const int tabY = y + 58;
+    renderer.fillRect(right - 42, midY - 10 + j * 9, 29 - 8 * (isDescending(sortOrder) ? j : 2 - j), 3);
   for (int i = 0; i < TAB_SLOTS; i++) {
     const int slot = a.width / TAB_SLOTS;
     const int left = a.x + i * slot;
-    const auto style = i == activeTab() ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-    const auto name = renderer.truncatedText(UI_10_FONT_ID, tabLabel(i), slot - 12, style);
-    renderer.drawText(UI_10_FONT_ID, left + (slot - renderer.getTextWidth(UI_10_FONT_ID, name.c_str(), style)) / 2,
-                      tabY + 6, name.c_str(), true, style);
-    hit(left, tabY, slot, 46, ACTION_TAB, i);
-    if (i == activeTab()) {
-      renderer.fillRect(left + 12, tabY + 40, slot - 24, 4);
-      if (tabsFocused()) renderer.drawRoundedRect(left + 2, tabY, slot - 4, 46, 2, 6, true);
-    }
+    const int font =
+        Atelier::headingFont(renderer, tabLabel(i)) == ATELIER_SERIF_FONT_ID ? ATELIER_TITLE_FONT_ID : UI_10_FONT_ID;
+    const auto name = renderer.truncatedText(font, tabLabel(i), slot - 16);
+    const int width = renderer.getTextWidth(font, name.c_str());
+    const int x = left + (i == 0 ? 8 : (slot - width) / 2);
+    renderer.drawText(font, x, tabY + 2, name.c_str());
+    hit(left, tabY, slot, top - tabY, ACTION_TAB, i);
+    if (i == activeTab()) renderer.fillRect(x - 8, top - 13, width + 16, tabsFocused() ? 5 : 2);
   }
-  const int top = tabY + 50;
-  const int bottom = a.y + a.height - 32;
+  const int bottom = a.y + a.height - (showPosition() ? 32 : 0);
   screen.setContentMarginFromScreen({int16_t(top), 0, int16_t(renderer.getScreenHeight() - bottom), 0});
   if (offline || !listCount()) {
     const int mid = (top + bottom) / 2;
@@ -1162,8 +1162,8 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   props.rowGap = 0;
-  props.rowHeight = std::clamp((bottom - top) / 4, 114, 144);
-  props.rowInset = a.x;
+  props.rowHeight = std::clamp((bottom - top) / 4, 132, 152);
+  props.rowInset = LyraMetrics::values.contentSidePadding;
   syncTabListViewport(screen, props);
   props.partialTrailingRow = false;
   props.rowProvider = [](void*, uint16_t entry, fui::ListItem& row) {
@@ -1182,8 +1182,16 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
   if (shelfFirst != first || winPaths.size() != rows) {
     winPaths.resize(rows);
     auto folders = makeUniqueNoThrow<library::LibraryIndexFile::FolderLookup[]>(rows);
+    std::string author;
     for (int i = 0; i < rows; ++i) {
-      rowTextFor(first + i, winTitles[i], winAuthors[i], &winPaths[i], folders ? &folders[i].id : nullptr);
+      rowTextFor(first + i, winTitles[i], author, &winPaths[i], folders ? &folders[i].id : nullptr);
+      auto cursor = reinterpret_cast<const unsigned char*>(author.c_str());
+      winAuthors[i].clear();
+      while (const auto cp = utf8NextCodepoint(&cursor)) {
+        // The small-caps table omits paired letters such as Vietnamese ễ.
+        const auto upper = utf8ToLower(cp - 1) == cp ? cp - 1 : utf8SmallCapsUpper(cp);
+        utf8AppendCodepoint(upper, winAuthors[i]);
+      }
     }
     const bool resolved = folders && index.readFolders(folders.get(), rows);
     for (int i = 0; i < rows; ++i) {
@@ -1203,9 +1211,10 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
     renderer.fillRect(a.x, rowY, width, props.rowHeight, false);
     if (first + i == props.selectedIndex) renderer.drawRoundedRect(a.x, rowY, width, props.rowHeight - 2, 3, 9, true);
     const auto& path = winPaths[i];
-    const int height = props.rowHeight - 20;
-    const int textX = a.x + height * 2 / 3 + 24;
-    const int span = a.x + width - textX - 12;
+    const int height = props.rowHeight - 14;
+    const int coverWidth = height * 4 / 5;
+    const int textX = a.x + coverWidth + 26;
+    const int span = a.x + width - textX - 6;
     const auto& books = RECENT_BOOKS.getBooks();
     const auto found = std::find_if(books.begin(), books.end(), [&](const RecentBook& b) { return b.path == path; });
     const auto pos = path.empty() ? BookProgress{} : savedBookProgress(path, found == books.end());
@@ -1213,23 +1222,32 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
     if (found != books.end() && !found->coverBmpPath.empty()) {
       thumb = UITheme::getCoverThumbPath(found->coverBmpPath, std::min(a.width * 4 / 5, (a.height - 84) * 2 / 3));
     }
-    Atelier::cover(renderer, Rect{a.x + 10, rowY + 9, height * 2 / 3, height}, thumb);
-    renderer.drawText(UI_12_FONT_ID, textX, rowY + 10,
-                      renderer.truncatedText(UI_12_FONT_ID, winTitles[i].c_str(), span, EpdFontFamily::BOLD).c_str(),
-                      true, EpdFontFamily::BOLD);
-    renderer.drawText(SMALL_FONT_ID, textX, rowY + 48,
+    const char* title = winTitles[i].c_str();
+    Atelier::cover(renderer, Rect{a.x + 5, rowY + 7, coverWidth, height}, thumb, title);
+    const int titleFont =
+        Atelier::headingFont(renderer, title) == ATELIER_SERIF_FONT_ID ? ATELIER_TITLE_FONT_ID : UI_10_FONT_ID;
+    const int titleY = Atelier::shelfTitle(renderer, Rect{textX, rowY + 12, span, 27}, title, titleFont);
+    const int authorY = std::max(titleY + 5, rowY + 50);
+    renderer.drawText(SMALL_FONT_ID, textX, authorY,
                       renderer.truncatedText(SMALL_FONT_ID, winAuthors[i].c_str(), span).c_str());
-    const int base = rowY + props.rowHeight - 38;
-    if (pos.unread) renderer.drawText(SMALL_FONT_ID, textX, base, tr(STR_NOT_STARTED));
-    if (pos.percent >= 0) {
-      char value[36];
-      if (pos.total && props.rowHeight >= 132) {
-        snprintf(value, sizeof(value), tr(STR_CHAPTER_PAGES), pos.page, pos.total);
-        renderer.drawText(SMALL_FONT_ID, textX, base - 25, value);
-      }
+    const int base = rowY + props.rowHeight - 40;
+    if (pos.unread) {
+      const auto* label = tr(STR_NOT_STARTED);
+      const int font =
+          Atelier::headingFont(renderer, label) == ATELIER_SERIF_FONT_ID ? ATELIER_CAPTION_FONT_ID : SMALL_FONT_ID;
+      renderer.drawText(font, textX, base, renderer.truncatedText(font, label, span, EpdFontFamily::ITALIC).c_str(),
+                        true, EpdFontFamily::ITALIC);
+    } else if (pos.percent >= 0) {
+      char value[8];
       snprintf(value, sizeof(value), "%d%%", pos.percent);
-      Atelier::progress(renderer, Rect{textX, base + 10, span - 68, 6}, pos.percent);
-      renderer.drawText(SMALL_FONT_ID, textX + span - 56, base, value);
+      const int barWidth = span - 92;
+      if (barWidth > 0) {
+        renderer.fillRoundedRect(textX, base + 11, barWidth, 7, 3, Color::LightGray);
+        const int filled = barWidth * pos.percent / 100;
+        if (filled > 0) renderer.fillRoundedRect(textX, base + 11, filled, 7, std::min(3, filled / 2), Color::Black);
+      }
+      renderer.drawText(UI_10_FONT_ID, textX + span - renderer.getTextWidth(UI_10_FONT_ID, value, EpdFontFamily::BOLD),
+                        base, value, true, EpdFontFamily::BOLD);
     }
   }
   if (!index.open(library::libraryIndexPath())) {
@@ -1296,8 +1314,12 @@ void LibraryListActivity::render(RenderLock&& lock) {
   UiTabListActivity::render(std::move(lock));
 }
 
+bool LibraryListActivity::showPosition() const {
+  return SETTINGS.uiTheme != CrossPointSettings::LYRA || degraded || !mappedInput.hasTouch() || listCount() > 4;
+}
+
 void LibraryListActivity::drawFooter() {
-  drawPositionReadout();
+  if (showPosition()) drawPositionReadout();
   drawHoldHelp();
 
   const bool backGoesHome = tabsFocused() && !groupsCollapsed && query.empty();

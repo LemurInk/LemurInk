@@ -20,6 +20,7 @@
 #include "TextSettingsPreview.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraSlider.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 
@@ -30,7 +31,6 @@ namespace {
 constexpr StrId TAB_NAME_IDS[] = {StrId::STR_FONT, StrId::STR_SIZE, StrId::STR_LAYOUT, StrId::STR_STYLE,
                                   StrId::STR_TEXT_OVERVIEW};
 
-constexpr int THUMB_RADIUS = 11;
 constexpr uint8_t MARGIN_PRESETS[] = {CrossPointSettings::SCREEN_MARGIN_MIN, 20, CrossPointSettings::SCREEN_MARGIN_MAX};
 
 constexpr StrId OVERVIEW_IDS[] = {StrId::STR_FONT, StrId::STR_SIZE, StrId::STR_LINE_SPACING, StrId::STR_SCREEN_MARGIN,
@@ -223,24 +223,18 @@ bool TextSettingsActivity::handleCustomInput() {
   app.clearTapFlash();
   const auto& event = touch.event;
   if (event.action < ACTION_TAB_USER) return true;
-  const auto position = [&event](int count) {
-    // The hit area includes both end caps. Map the thumb center onto the visible track.
-    const int span = event.value - 1;
-    const int x = (event.dragPermille * (span + 2 * THUMB_RADIUS) + 500) / 1000 - THUMB_RADIUS;
-    return (std::clamp(x, 0, span) * (count - 1) + span / 2) / span;
-  };
   switch (static_cast<SheetAction>(event.action)) {
     case SheetAction::Dismiss:
       finish();
       return true;
     case SheetAction::Size: {
-      const int index = position(sizes_.size());
+      const int index = Atelier::sliderPosition(event, sizes_.size() - 1);
       if (index == currentSizeIndex_) return true;
       applySize(index);
       break;
     }
     case SheetAction::Spacing: {
-      const int index = position(std::size(LINE_SPACING_IDS));
+      const int index = Atelier::sliderPosition(event, std::size(LINE_SPACING_IDS) - 1);
       if (index == SETTINGS.lineSpacing) return true;
       SETTINGS.lineSpacing = index;
       break;
@@ -761,8 +755,8 @@ void TextSettingsActivity::buildOverview(UiScreen& screen) {
   right.align = fui::TextAlign::Right;
   auto center = label;
   center.align = fui::TextAlign::Center;
-  const auto hit = [&](fui::Rect rect, SheetAction action, int value, bool drag = false) {
-    screen.frame().hit(rect, static_cast<fui::ActionId>(action), value, fui::InputTouch | (drag ? fui::InputDrag : 0));
+  const auto hit = [&](fui::Rect rect, SheetAction action, int value) {
+    screen.frame().hit(rect, static_cast<fui::ActionId>(action), value, fui::InputTouch);
   };
   const auto first = row(0);
   const int cy = first.y + rowH / 2;
@@ -799,16 +793,8 @@ void TextSettingsActivity::buildOverview(UiScreen& screen) {
         }
       }
     }
-    const int start = x + 56, width = w - 112;
-    target.fill(fui::makeRect(start, y - 4, width, 8), gray, 4);
-    if (last < 1 || width < 2) return;
-    const int offset = (width - 1) * std::clamp(level, 0, last) / last;
-    target.fill(fui::makeRect(start, y - 4, offset, 8), black, 4);
-    const int diameter = 2 * THUMB_RADIUS;
-    const auto thumb = fui::makeRect(start + offset - THUMB_RADIUS, y - THUMB_RADIUS, diameter, diameter);
-    target.fill(thumb, fui::Paint::solid(fui::Color::White), THUMB_RADIUS);
-    target.stroke(thumb, black, 2, THUMB_RADIUS);
-    hit(fui::makeRect(start - THUMB_RADIUS, band.y + half, width + diameter, rowH - half), action, width, true);
+    Atelier::slider(screen, fui::makeRect(x, band.y + half, w, rowH - half), level, last,
+                    static_cast<fui::ActionId>(action));
   };
   slider(1, tr(STR_TEXT_SIZE), sizes_[currentSizeIndex_].name.c_str(), currentSizeIndex_, sizes_.size() - 1,
          SheetAction::Size);
@@ -818,7 +804,7 @@ void TextSettingsActivity::buildOverview(UiScreen& screen) {
   snprintf(spacing, sizeof(spacing), tr(STR_TEXT_MULTIPLIER), percent / 100, fraction % 10 ? fraction : fraction / 10);
   slider(2, tr(STR_TEXT_SPACING), spacing, SETTINGS.lineSpacing, std::size(LINE_SPACING_IDS) - 1, SheetAction::Spacing);
 
-  const int split = x + w * 42 / 100;
+  const int split = x + w * 45 / 100;
   const int pillH = std::min(52, rowH - 10);
   const auto choices = [&](int index, const char* name, const char* detail) {
     const auto band = row(index);

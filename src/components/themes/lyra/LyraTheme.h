@@ -3,6 +3,9 @@
 #include "components/themes/BaseTheme.h"
 
 class GfxRenderer;
+namespace freeink::ui {
+struct ListProps;
+}
 
 // Lyra theme metrics (zero runtime cost)
 namespace LyraMetrics {
@@ -103,8 +106,12 @@ constexpr int STATUS = 34;
 Rect content(const GfxRenderer& renderer, bool hints = false);
 void status(const GfxRenderer& renderer, const char* chapter = nullptr, bool reading = false, bool hints = false);
 void header(const GfxRenderer& renderer, const char* title, bool touch);
+int sectionHeader(const GfxRenderer& renderer, Rect area, const char* title, int titleWidth);
+void settingsRows(freeink::ui::ListProps& props, bool touch);
+void sectionWaves(const GfxRenderer& renderer, Rect area);
 void waves(const GfxRenderer& renderer, Rect area);
 void action(const GfxRenderer& renderer, Rect area, UIIcon icon, const char* label, bool focused);
 void progress(const GfxRenderer& renderer, Rect area, int percent);
-void cover(const GfxRenderer& renderer, Rect area, const std::string& thumbnail);
+int shelfTitle(const GfxRenderer& renderer, Rect line, const char* title, int font);
+void cover(const GfxRenderer& renderer, Rect area, const std::string& thumbnail, const char* title = nullptr);
 }  // namespace Atelier

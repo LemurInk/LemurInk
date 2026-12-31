@@ -98,7 +98,7 @@ class LibraryListActivity final : public UiTabListActivity {
   // Sub-screens act on button press, so a button still held when we resume must
   // not also act here. Records what to swallow on the next release.
   void swallowHeldReleases();
-  // Staged back-out shared by Button::Back and the header back arrow.
+  // Staged back-out shared by Button::Back and the header back target.
   void handleBackAction();
   static void searchActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
   static void rebuildActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
@@ -131,6 +131,7 @@ class LibraryListActivity final : public UiTabListActivity {
   int previousSelection = 0;
   static void formatInitialHeading(uint32_t initial, std::string& out);
   void formatAuthorHeading(const std::string& author, std::string& out) const;
+  bool showPosition() const;
   void drawPositionReadout() const;
   void drawHoldHelp() const;
   const char* headerTitle() const override;

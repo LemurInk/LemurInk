@@ -17,9 +17,6 @@ for size in ${NOTOSANS_FONT_SIZES[@]}; do
   done
 done
 
-UI_FONT_SIZES=(10 12)
-UI_FONT_STYLES=("Regular" "Bold")
-
 # Arabic glyphs for UI text (menus, file browser titles). The built-in fonts
 # must cover the *output* of MiniBidi's do_shape() — contextual presentation
 # forms — not base letters, or shaped UI text silently drops glyphs.
@@ -50,56 +47,20 @@ ARABIC_INTERVALS=(
   --additional-intervals 0xFE80,0xFEFC  # Presentation Forms-B: core Arabic + Lam-Alef
 )
 
-for size in ${UI_FONT_SIZES[@]}; do
-  for style in ${UI_FONT_STYLES[@]}; do
-    font_name="ubuntu_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')"
-    # UI text is heavy (SemiBold = 650, ExtraBold = 800, cut from the variable
-    # fonts) so its strokes stay solid at the 1-bit cutoff in fontconvert.py.
-    # The Noto fallbacks use the same weights so Hebrew, Arabic and other
-    # scripts match the Latin text.
-    ui_style=$([ "$style" = "Bold" ] && echo ExtraBold || echo SemiBold)
-    font_path="../builtinFonts/source/Ubuntu/UbuntuSans-${ui_style}.ttf"
-    latin_fallback_path="../builtinFonts/source/NotoSans/NotoSans-${ui_style}.ttf"
-    hebrew_path="../builtinFonts/source/NotoSansHebrew/NotoSansHebrew-${ui_style}.ttf"
-    arabic_path="../builtinFonts/source/NotoSansArabic/NotoSansArabic-${ui_style}.ttf"
-    # Ubuntu lacks the Latin Extended Additional block (U+1EA0-U+1EF9) used for
-    # Vietnamese tone marks. Append a Vietnamese-only Ubuntu cut so those glyphs
-    # are filled from it while every glyph Ubuntu already has stays unchanged
-    # (fontstack is ordered by descending priority).
-    viet_path="../builtinFonts/source/Ubuntu/Ubuntu-Vietnamese-${style}.ttf"
-    output_path="../builtinFonts/${font_name}.h"
-    python fontconvert.py $font_name $size $font_path $latin_fallback_path $hebrew_path $arabic_path $viet_path \
-      --additional-intervals 0x05D0,0x05EA "${ARABIC_INTERVALS[@]}" --force-autohint > $output_path
-    echo "Generated $output_path"
-  done
-done
-
-# The small UI face is Ubuntu Sans SemiBold too, so UI text stays in one family.
-# At this size the stem of "1" sits across a pixel boundary and comes out 3 px
-# wide next to the 2 px strokes of the other digits; a quarter-pixel nudge
-# lands it on two pixels.
-python fontconvert.py ubuntu_8_regular 8 \
-  ../builtinFonts/source/Ubuntu/UbuntuSans-SemiBold.ttf \
-  ../builtinFonts/source/NotoSans/NotoSans-SemiBold.ttf \
-  ../builtinFonts/source/NotoSansHebrew/NotoSansHebrew-SemiBold.ttf \
-  ../builtinFonts/source/NotoSansArabic/NotoSansArabic-SemiBold.ttf \
-  ../builtinFonts/source/Ubuntu/Ubuntu-Vietnamese-Regular.ttf \
-  --additional-intervals 0x05D0,0x05EA "${ARABIC_INTERVALS[@]}" \
-  --glyph-x-nudge 0x31,16 --force-autohint > ../builtinFonts/ubuntu_8_regular.h
-
-# Native 2-bit faces for the Plus at 1.5x. UI glyphs are drawn without prewarming.
-for spec in "12 Regular" "15 Regular" "15 Bold" "18 Regular" "18 Bold"; do
-  read -r size style <<< "$spec"
-  font_name="ubuntu_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')_2bit"
-  # Same weights as the 1-bit UI faces above.
-  ui_style=$([ "$style" = "Bold" ] && echo ExtraBold || echo SemiBold)
-  python fontconvert.py $font_name $size \
-    ../builtinFonts/source/Ubuntu/UbuntuSans-${ui_style}.ttf \
-    ../builtinFonts/source/NotoSans/NotoSans-${ui_style}.ttf \
-    ../builtinFonts/source/NotoSansHebrew/NotoSansHebrew-${ui_style}.ttf \
-    ../builtinFonts/source/NotoSansArabic/NotoSansArabic-${ui_style}.ttf \
-    ../builtinFonts/source/Ubuntu/Ubuntu-Vietnamese-${style}.ttf \
-    --2bit --additional-intervals 0x05D0,0x05EA "${ARABIC_INTERVALS[@]}" --force-autohint > ../builtinFonts/${font_name}.h
+# The Plus uses native 2-bit faces at 1.5x.
+for spec in "8 Regular" "10 Regular" "10 Bold" "12 Regular" "12 Bold" \
+            "12 Regular 2bit" "15 Regular 2bit" "15 Bold 2bit" "18 Regular 2bit" "18 Bold 2bit"; do
+  read -r size style mode <<< "$spec"
+  font_name="ui_serif_${size}_$(echo "$style" | tr '[:upper:]' '[:lower:]')${mode:+_2bit}"
+  fallback=$([ "$style" = "Bold" ] && echo ExtraBold || echo SemiBold)
+  # Keep the old face last for missing math symbols such as infinity.
+  python fontconvert.py "$font_name" "$size" \
+    ../builtinFonts/source/NotoSerif/NotoSerif-${style}.ttf \
+    ../builtinFonts/source/NotoSans/NotoSans-${fallback}.ttf \
+    ../builtinFonts/source/NotoSansHebrew/NotoSansHebrew-${fallback}.ttf \
+    ../builtinFonts/source/NotoSansArabic/NotoSansArabic-${fallback}.ttf \
+    ../builtinFonts/source/Ubuntu/UbuntuSans-${fallback}.ttf \
+    ${mode:+--2bit} --additional-intervals 0x05D0,0x05EA "${ARABIC_INTERVALS[@]}" --force-autohint > ../builtinFonts/${font_name}.h
   echo "Generated ../builtinFonts/${font_name}.h"
 done
 
