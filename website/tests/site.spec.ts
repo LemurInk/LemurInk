@@ -5,7 +5,9 @@ const catalog = JSON.parse(readFileSync('../config/devices.json', 'utf8'))
 
 for (const [width, height] of [
   [1440, 900],
+  [1280, 720],
   [1024, 768],
+  [980, 700],
   [820, 1180],
   [768, 1024],
   [390, 844],
@@ -16,6 +18,11 @@ for (const [width, height] of [
     await page.goto('/')
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const gap = await page.evaluate(() =>
+      document.querySelector('#turn')!.getBoundingClientRect().top -
+      document.querySelector('#reader')!.getBoundingClientRect().bottom,
+    )
+    expect(gap).toBeGreaterThanOrEqual(8)
     await page.screenshot({ path: info.outputPath('home.png'), fullPage: true })
     await page.locator('#turn').click()
     await expect(page.locator('#reader img')).toHaveAttribute('src', '/three-flashes.png')

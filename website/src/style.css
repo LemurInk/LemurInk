@@ -213,6 +213,7 @@ p {
   background: #393932;
 }
 .print {
+  container-type: size;
   position: relative;
   overflow: hidden;
   border-radius: 12px;
@@ -231,7 +232,9 @@ p {
 }
 #reader {
   display: block;
-  width: min(64%, 42vh, 410px);
+  width: min(64%, 410px);
+  max-width: calc(64cqh - 73px);
+  margin-bottom: 42px;
   background: #292927;
   color: #eeeee9;
   border: 3px solid #11110f;
@@ -523,7 +526,9 @@ progress {
     height: clamp(345px, 47svh, 520px);
   }
   #reader {
-    width: min(63%, 29vh, 291px);
+    width: min(62%, 280px);
+    max-width: calc(64cqh - 45px);
+    margin-bottom: 48px;
     padding: 10px 10px 0;
   }
   #reader span {
@@ -531,7 +536,7 @@ progress {
   }
   #turn {
     left: 4%;
-    bottom: 4%;
+    bottom: 3%;
     padding: 9px 12px;
   }
   .rows a {
