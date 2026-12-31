@@ -19,7 +19,7 @@ namespace EpubReaderUtils {
 inline bool saveProgress(const Epub& epub, int spineIndex, int pageNumber, int pageCount,
                          std::optional<uint32_t> visibleTextOffset = std::nullopt) {
   if (spineIndex < 0 || spineIndex > 0xFFFF || pageNumber < 0 || pageNumber > 0xFFFF || pageCount < 0 ||
-      pageCount > 0xFFFF) {
+      pageCount > 0xFFFF || spineIndex > epub.getSpineItemsCount()) {
     LOG_ERR("ERS", "Progress values out of range: spine=%d page=%d count=%d", spineIndex, pageNumber, pageCount);
     return false;
   }

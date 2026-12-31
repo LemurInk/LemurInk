@@ -28,6 +28,10 @@ bool XtcReaderActivity::loadBook() {
   }
   xtc = std::move(loadedXtc);
   xtc->setupCacheDir();
+  if (!ProgressFile::recover(xtc->getCachePath())) {
+    xtc.reset();
+    return false;
+  }
   loadProgress();
   return true;
 }

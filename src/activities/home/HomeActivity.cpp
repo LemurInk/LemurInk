@@ -26,10 +26,11 @@
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
-#include "util/BookProgress.h"
 
 int HomeActivity::getMenuItemCount() const {
+  if (primary()) return 2 + hasContinueReading;
   int count = 4;  // File Browser, Library, File transfer, Settings
   if (!recentBooks.empty()) {
     count += recentBooks.size();
@@ -53,6 +54,10 @@ void HomeActivity::loadRecentBooks(int maxBooks) {
 
     // Skip if file no longer exists
     if (RecentBooksStore::isMissing(book)) {
+      if (primary()) {
+        missing = true;
+        break;
+      }
       continue;
     }
 
@@ -296,11 +301,19 @@ void HomeActivity::onEnter() {
                        hasContinueReading);
   } else if (hasContinueReading &&
              (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
-    continueReadingProgress = loadBookProgress(recentBooks.front().path);
+    auto& book = recentBooks.front();
+    if (book.title.empty()) book.title = FsHelpers::getFileNameWithoutExtension(book.path);
+    progress = savedBookProgress(book.path);
   }
 
   const auto base = static_cast<int>(recentBooks.size());
   selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
+
+  if (primary() && initialMenuItem != HomeMenuItem::NONE) {
+    selectorIndex = base + (initialMenuItem == HomeMenuItem::SETTINGS_MENU);
+    more = initialMenuItem != HomeMenuItem::LIBRARY && initialMenuItem != HomeMenuItem::SETTINGS_MENU;
+    if (more) selectorIndex = base + menuItemToIndex(initialMenuItem, slotItem());
+  }
 
   // Trigger first update
   requestUpdate();
@@ -362,6 +375,13 @@ void HomeActivity::loop() {
       return;
     }
     const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
+    if (primary()) {
+      if (menuIndex == 0)
+        onLibraryOpen();
+      else
+        onSettingsOpen();
+      return;
+    }
     switch (indexToMenuItem(menuIndex, slotItem())) {
       case HomeMenuItem::FILE_BROWSER:
         onFileBrowserOpen();
@@ -410,6 +430,37 @@ void HomeActivity::loop() {
     selectorIndex = ButtonNavigator::previousIndex(selectorIndex, menuCount);
     requestUpdate();
     return;
+  }
+
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    int x, y;
+    const auto a = Atelier::content(renderer);
+    const int bottom = a.y + a.height - 84;
+    const bool tap = mappedInput.wasScreenTapped(x, y);
+    if (mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, 700) ||
+        (more && mappedInput.wasReleased(MappedInputManager::Button::Back)) ||
+        (!more && tap && x >= a.x + a.width - 105 && x < a.x + a.width && y >= a.y && y < a.y + 56)) {
+      RenderLock lock(*this);
+      more = !more;
+      selectorIndex = more ? hasContinueReading : 0;
+      freeCoverBuffer();
+      coverRendered = false;
+      recentsLoaded = false;
+      requestUpdate();
+      return;
+    }
+    if (!more) {
+      if (tap && x >= a.x && x < a.x + a.width && y >= bottom && y < bottom + 84) {
+        selectorIndex = (x - a.x) * menuCount / a.width;
+        haptic_feedback::touchAction();
+        activateSelection();
+      } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+        activateSelection();
+      } else if (hasContinueReading && mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+        onRecentBookSelected(recentBooks.front().path);
+      }
+      return;
+    }
   }
 
   // Back is otherwise unused on the home menu: open the most recently read
@@ -518,6 +569,13 @@ void HomeActivity::render(RenderLock&&) {
   const Rect content = UITheme::getInstance().getContentArea(renderer);
 
   renderer.clearScreen();
+  if (primary()) {
+    drawPrimary();
+    renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH
+                                                                   : HalDisplay::FAST_REFRESH);
+    firstRenderDone = true;
+    return;
+  }
   if (coverGridUi) {
     const auto drawGrid = [&] {
       renderer.clearScreen();
@@ -589,7 +647,7 @@ void HomeActivity::render(RenderLock&&) {
 
   GUI.drawRecentBookCover(renderer, Rect{content.x, metrics.homeTopPadding, content.width, metrics.homeCoverTileHeight},
                           recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
-                          std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
+                          std::bind(&HomeActivity::storeCoverBuffer, this), progress.percent);
 
   // Build menu items dynamically
   std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
@@ -631,7 +689,83 @@ void HomeActivity::render(RenderLock&&) {
   }
 }
 
-void HomeActivity::onRecentBookSelected(const std::string& path) { activityManager.goToReader(path); }
+bool HomeActivity::primary() const { return SETTINGS.uiTheme == CrossPointSettings::LYRA && !more; }
+
+void HomeActivity::drawPrimary() {
+  const auto a = Atelier::content(renderer);
+  const int bottom = a.y + a.height - 84;
+  const int artHeight = std::min(a.width * 4 / 5, (bottom - a.y) * 2 / 3);
+  const int artWidth = std::min(a.width * 55 / 100, artHeight * 7 / 10);
+  if (!recentsLoaded && hasContinueReading) {
+    loadRecentCovers(artHeight);
+    renderer.clearScreen();
+  }
+  Atelier::status(renderer);
+  const int right = a.x + a.width;
+  const auto moreLabel = renderer.truncatedText(UI_10_FONT_ID, tr(STR_TOOL_MORE), 100);
+  renderer.drawText(UI_10_FONT_ID, right - renderer.getTextWidth(UI_10_FONT_ID, moreLabel.c_str()), a.y + 14,
+                    moreLabel.c_str());
+  if (hasContinueReading) {
+    const auto& book = recentBooks.front();
+    const int y = a.y + 24;
+    Atelier::cover(renderer, Rect{a.x, y, artWidth, artHeight},
+                   book.coverBmpPath.empty() ? "" : UITheme::getCoverThumbPath(book.coverBmpPath, artHeight));
+    const int bar = a.x + artWidth + 20;
+    const int text = bar + 18;
+    const int mid = y + artHeight / 2;
+    const auto now = renderer.truncatedText(UI_10_FONT_ID, tr(STR_NOW_READING), right - text);
+    renderer.drawText(UI_10_FONT_ID, text, mid - 38, now.c_str());
+    if (progress.percent >= 0) {
+      Atelier::progress(renderer, Rect{bar, y + artHeight / 4, 6, artHeight / 2}, progress.percent);
+      char label[48];
+      snprintf(label, sizeof(label), "%d%%", progress.percent);
+      renderer.drawText(ATELIER_SERIF_FONT_ID, text, mid - 10, label);
+      if (progress.total > 0) {
+        snprintf(label, sizeof(label), tr(STR_CHAPTER_PAGES), progress.page, progress.total);
+        renderer.drawText(SMALL_FONT_ID, text, mid + 45,
+                          renderer.truncatedText(SMALL_FONT_ID, label, right - text).c_str());
+      }
+    }
+    const int meta = y + artHeight + 10;
+    if (!book.author.empty())
+      renderer.drawText(UI_10_FONT_ID, a.x, meta,
+                        renderer.truncatedText(UI_10_FONT_ID, book.author.c_str(), a.width).c_str());
+    const int font = Atelier::headingFont(renderer, book.title.c_str());
+    renderer.drawText(font, a.x, meta + 28, renderer.truncatedText(font, book.title.c_str(), a.width).c_str());
+    Atelier::waves(renderer, Rect{0, meta + 78, renderer.getScreenWidth(), bottom - meta - 82});
+  } else {
+    int y = a.y + a.height / 4;
+    renderer.drawText(ATELIER_SERIF_FONT_ID, a.x, y, tr(STR_POCKETINK));
+    y += 66;
+    for (const auto& line :
+         renderer.wrappedText(UI_12_FONT_ID, missing ? tr(STR_MISSING_BOOK) : tr(STR_ADD_BOOKS), a.width, 3)) {
+      renderer.drawText(UI_12_FONT_ID, a.x, y, line.c_str());
+      y += renderer.getLineHeight(UI_12_FONT_ID);
+    }
+    Atelier::waves(renderer, Rect{0, y + 12, renderer.getScreenWidth(), bottom - y - 16});
+  }
+  const int n = getMenuItemCount();
+  const UIIcon icons[] = {Book, Library, Settings};
+  const char* labels[] = {tr(STR_CONTINUE), tr(STR_LIBRARY), tr(STR_SETTINGS_TITLE)};
+  for (int i = 0; i < n; ++i) {
+    const int k = i + 3 - n;
+    Atelier::action(renderer, Rect{a.x + i * a.width / n, bottom, a.width / n, 84}, icons[k], labels[k],
+                    i == selectorIndex);
+  }
+}
+
+void HomeActivity::onRecentBookSelected(const std::string& path) {
+  if (!Storage.exists(path.c_str())) {
+    RenderLock lock;
+    missing = true;
+    recentBooks.clear();
+    hasContinueReading = false;
+    selectorIndex = 0;
+    requestUpdate();
+    return;
+  }
+  activityManager.goToReader(path);
+}
 
 void HomeActivity::onFileBrowserOpen() { activityManager.goToFileBrowser(); }
 

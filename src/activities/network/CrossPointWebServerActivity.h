@@ -1,7 +1,7 @@
 #pragma once
-
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "NetworkModeSelectionActivity.h"
@@ -68,6 +68,7 @@ class CrossPointWebServerActivity final : public Activity {
   void startWebServer();
 
  public:
+  std::optional<NetworkMode> selectedMode;
   explicit CrossPointWebServerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                        bool startInJoinNetwork = false)
       : Activity("CrossPointWebServer", renderer, mappedInput), startInJoinNetwork(startInJoinNetwork) {}

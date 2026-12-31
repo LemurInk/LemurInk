@@ -10,6 +10,10 @@ struct SyncCredentials {
     std::string name, value;
   };
   bool enabled = true;
+  bool share = false;
+  bool getSendMetadata() const { return share; }
+  bool supportsRichProgress() const { return serverType != KOReaderServerType::KOSYNC; }
+  bool supportsExtendedMetadata() const { return supportsRichProgress(); }
   KOReaderServerType serverType = KOReaderServerType::CROSSPOINT;
   KOReaderServerType getServerType() const { return serverType; }
   DocumentMatchMethod getMatchMethod() const { return DocumentMatchMethod::FILENAME; }

@@ -23,6 +23,8 @@
 #include <VectorFontSupport.h>
 #include <WiFi.h>
 #include <XteinkDetect.h>
+#include <builtinFonts/atelier_serif.h>
+
 #ifdef CROSSPOINT_PACKED_BUILTIN_FONTS
 #include <BuiltinFontsShared.generated.h>
 #else
@@ -103,6 +105,8 @@ static constexpr unsigned long kWifiDebugConnectTimeoutMs = 30000;
 static std::unique_ptr<CrossPointWebServer> debugWebServer;
 
 // Fonts
+EpdFont headingFace(&atelier_serif);
+EpdFontFamily headingFamily(18, &headingFace);
 EpdFont notosans14RegularFont(&notosans_14_regular);
 EpdFont notosans14BoldFont(&notosans_14_bold);
 EpdFont notosans14ItalicFont(&notosans_14_italic);
@@ -759,6 +763,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   }
   fontCacheManager.setFontDecompressor(&fontDecompressor);
   renderer.setFontCacheManager(&fontCacheManager);
+  renderer.insertFont(ATELIER_SERIF_FONT_ID, headingFamily);
   renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily);
 #ifndef OMIT_FONTS
   renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily);
@@ -878,7 +883,7 @@ void setup() {
   if (!Storage.begin()) {
     LOG_ERR("MAIN", "SD card initialization failed");
     setupDisplayAndFonts(isSilentReboot);
-    activityManager.goToFullScreenMessage("SD card error", EpdFontFamily::BOLD);
+    activityManager.goToFullScreenMessage(tr(STR_SD_ERROR), EpdFontFamily::BOLD);
     return;
   }
 

@@ -1,7 +1,9 @@
 #include "LibraryListActivity.h"
 
 #include <BoardConfig.h>
+#include <Epub.h>
 #include <FreeInkUIIcon.h>
+#include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
@@ -24,8 +26,10 @@
 #include "components/UITheme.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/search32.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
+#include "util/BookProgress.h"
 
 namespace fui = freeink::ui;
 
@@ -41,9 +45,9 @@ int bottomCornerClearance() {
 constexpr unsigned long LONG_PRESS_MS = 1000;
 
 constexpr int RECENT_TAB = 0;
-constexpr int TITLE_TAB = 1;
-constexpr int AUTHOR_TAB = 2;
-constexpr int TAB_SLOTS = AUTHOR_TAB + 1;
+constexpr int AUTHOR_TAB = 1;
+constexpr int TITLE_TAB = 2;
+constexpr int TAB_SLOTS = TITLE_TAB + 1;
 
 constexpr bool isDescending(const library::SortOrder order) {
   return order == library::SortOrder::RecentDesc || order == library::SortOrder::TitleDesc ||
@@ -66,8 +70,8 @@ constexpr library::SortOrder orderForTab(const int tab, const uint8_t descending
 }
 
 const char* tabLabelFor(const int tab) {
-  if (tab == TITLE_TAB) return tr(STR_LIBRARY_TAB_TITLE);
-  if (tab == AUTHOR_TAB) return tr(STR_LIBRARY_TAB_AUTHOR);
+  if (tab == TITLE_TAB) return tr(STR_TITLES);
+  if (tab == AUTHOR_TAB) return tr(STR_AUTHORS);
   return tr(STR_LIBRARY_TAB_RECENT);
 }
 
@@ -92,9 +96,12 @@ void LibraryListActivity::onEnter() {
   app.on(ACTION_REBUILD, &LibraryListActivity::rebuildActionTrampoline, this);
   app.on(ACTION_BACK, &LibraryListActivity::backActionTrampoline, this);
 
-  // Recent is backed by the resident store. Prune before opening the index so
-  // its persistence write never overlaps the long-lived index reader.
-  if (RECENT_BOOKS.pruneMissing()) RECENT_BOOKS.saveToFile();
+  if (!Storage.exists("/")) {
+    offline = true;
+    requestUpdate(true);
+    return;
+  }
+  // Filter stale paths for this visit. A transient read failure must not rewrite recents.
 
   // Rebuild when the index is missing, invalid, or was built with the other
   // metadata mode. Otherwise entering the screen stays instant.
@@ -111,7 +118,11 @@ void LibraryListActivity::onEnter() {
   if (index.isOpen() && index.dedupDegraded()) {
     LOG_ERR("LIB", "index was built without duplicate detection");
   }
-  resolvePinned();
+  offline = !index.isOpen();
+  if (!offline) {
+    resolvePinned();
+    restoreBook();
+  }
 
   // Entered while Confirm was still held (typical when launched from the home
   // menu): ignore its release, or we would open whatever sits at row 0.
@@ -176,11 +187,12 @@ const RecentBook* LibraryListActivity::storeBook(const int entry) const {
 }
 
 void LibraryListActivity::resolvePinned() {
+  shelfFirst = -1;
   const auto& books = RECENT_BOOKS.getBooks();
   pinnedTotal = 0;
   const size_t count = std::min<size_t>(books.size(), RecentBooksStore::MAX_RECENT_BOOKS);
   for (size_t i = 0; i < count; i++) {
-    if (!library::isLibraryBookFile(books[i].path)) continue;
+    if (!library::isLibraryBookFile(books[i].path) || RecentBooksStore::isMissing(books[i])) continue;
     pinnedStoreIndices[pinnedTotal] = static_cast<uint8_t>(i);
     pinnedAscRows[pinnedTotal++] = 0xFFFF;
   }
@@ -246,7 +258,45 @@ void LibraryListActivity::openSelectedBook() {
 void LibraryListActivity::openBookByPath(const std::string& path) {
   app.clearTapFlash();
   index.close();
-  onSelectBook(path);
+  if (Storage.exists(path.c_str()) && activityManager.goToReader(path)) {
+    activityManager.libraryReturn = {path, query, activeTabIndex, descendingTabs, activeNav().top};
+    return;
+  }
+  offline = !index.open(library::libraryIndexPath());
+  GUI.drawPopup(renderer, tr(STR_MISSING_BOOK));
+  requestUpdate();
+}
+
+void LibraryListActivity::restoreBook() {
+  auto& previous = activityManager.libraryReturn;
+  if (previous.path.empty()) return;
+  activeTabIndex = degraded ? RECENT_TAB : previous.tab;
+  descendingTabs = previous.descending;
+  sortOrder = orderForTab(activeTabIndex, descendingTabs);
+  query = std::move(previous.query);
+  applyFilter();
+  refreshOverlap();
+  auto& nav = activeNav();
+  nav.top = previous.top;
+  nav.selected = listCount() ? 1 : 0;
+  const auto hash = library::clixPathHash(previous.path.data(), previous.path.size());
+  for (int i = 0; i < listCount(); ++i) {
+    if (i < pinnedCount()) {
+      const auto* pin = storeBook(i);
+      if (!pin || pin->path != previous.path) continue;
+    } else {
+      library::ClixRecord record{};
+      uint64_t other;
+      std::string path;
+      if (!index.readRecord(index.ordinalForRow(sortOrder, rowFor(i)), record) || !index.readPathHash(record, other) ||
+          other != hash || !index.readPath(record, path) || path != previous.path)
+        continue;
+    }
+    nav.selected = i + 1;
+    break;
+  }
+  previous = {};
+  nav.followOnBuild = true;
 }
 
 void LibraryListActivity::activateIndex(const int index) {
@@ -350,12 +400,11 @@ void LibraryListActivity::swipeDelete(const int entry) {
 // wants the card to itself, and the render task must not read the index (or
 // the filter) around it.
 void LibraryListActivity::promptRebuildIndex() {
-  RenderLock lock(*this);
   GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
   index.close();
   rebuildIndex();
-  if (!index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot open library index");
-  resetAfterRebuild();
+  offline = !index.open(library::libraryIndexPath());
+  if (!offline) resetAfterRebuild();
   requestUpdate(true);
 }
 
@@ -386,6 +435,7 @@ void LibraryListActivity::promptRemoveRecentBook(const std::string& path, const 
 
   startActivityForResult(std::move(confirmation), [this, path, reopenIndex](const ActivityResult& result) {
     swallowHeldReleases();
+    RenderLock lock(*this);
     if (reopenIndex && !index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot reopen library index");
     if (!result.isCancelled && RECENT_BOOKS.removeByPath(path)) {
       resolvePinned();
@@ -470,6 +520,11 @@ void LibraryListActivity::openSearch() {
   startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
     swallowHeldReleases();
     if (result.isCancelled) return;
+    RenderLock lock(*this);
+    if (query.empty()) {
+      previousSelection = activeNav().selected;
+      previousTop = activeNav().top;
+    }
     query = std::get<KeyboardResult>(result.data).text;
     applyFilter();
     auto& nav = activeNav();
@@ -646,6 +701,7 @@ void LibraryListActivity::restoreExpandedList() {
 // array is allocated once with the exact upper bound and fails back to an
 // explicit message rather than letting vector growth abort the firmware.
 void LibraryListActivity::applyFilter() {
+  shelfFirst = -1;
   groupsCollapsed = false;
   groupCount = 0;
   filtered.reset();
@@ -698,8 +754,9 @@ void LibraryListActivity::handleBackAction() {
   if (!query.empty()) {
     query.clear();
     applyFilter();
-    nav.selected = 0;
-    nav.top = 0;
+    nav.selected = std::min(previousSelection, listCount());
+    nav.top = previousTop;
+    nav.followOnBuild = true;
     requestUpdate();
   } else if (groupsCollapsed) {
     restoreExpandedList();
@@ -716,7 +773,8 @@ void LibraryListActivity::searchActionTrampoline(const fui::ActionEvent&, void* 
   static_cast<LibraryListActivity*>(user)->openSearch();
 }
 
-void LibraryListActivity::backActionTrampoline(const fui::ActionEvent&, void* user) {
+void LibraryListActivity::backActionTrampoline(const fui::ActionEvent& event, void* user) {
+  if (event.value == 1) return static_cast<LibraryListActivity*>(user)->remedy();
   static_cast<LibraryListActivity*>(user)->handleBackAction();
 }
 
@@ -727,14 +785,16 @@ void LibraryListActivity::rebuildActionTrampoline(const fui::ActionEvent&, void*
 // Title and author for one entry, read straight from the index. Only ever
 // called for rows about to be drawn, so at most a screenful of strings exists
 // at once.
-bool LibraryListActivity::rowTextFor(const int entry, std::string& title, std::string& author, std::string* fileName) {
+bool LibraryListActivity::rowTextFor(const int entry, std::string& title, std::string& author, std::string* fileName,
+                                     uint16_t* folderId) {
+  if (folderId) *folderId = UINT16_MAX;
   title.clear();
   author.clear();
   if (fileName) fileName->clear();
   if (entry < pinnedCount()) {
     const RecentBook* book = storeBook(entry);
     if (!book) return false;
-    title = book->title;
+    title = book->title.empty() ? FsHelpers::getFileNameWithoutExtension(book->path) : book->title;
     author = book->author;
     if (fileName) *fileName = book->path;
     return true;
@@ -749,14 +809,29 @@ bool LibraryListActivity::rowTextFor(const int entry, std::string& title, std::s
     if (!index.readAuthor(record, author)) author.clear();
     // The stored title when the book gave one, the filename otherwise.
     if (!index.readTitle(record, title) || title.empty()) index.readName(record, title);
-    if (fileName) index.readName(record, *fileName);
+    if (fileName && index.readName(record, *fileName) && folderId) *folderId = record.folderId;
   }
   if (title.empty()) title = tr(STR_LIBRARY_UNKNOWN_TITLE);
   return true;
 }
 
 bool LibraryListActivity::handleCustomInput() {
-  if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
+  // Keep polling during a slow paint. Only actual input needs to wait for the index.
+  if (RenderLock::peek()) {
+    using Button = MappedInputManager::Button;
+    int x, y;
+    bool input = mappedInput.wasScreenTouchPressed(x, y) || mappedInput.wasScreenTouchReleased() ||
+                 mappedInput.wasSwipe() != MappedInputManager::SwipeDir::None;
+    for (const auto button : {Button::Back, Button::Confirm, Button::NavNext, Button::NavPrevious}) {
+      input =
+          input || mappedInput.wasPressed(button) || mappedInput.wasReleased(button) || mappedInput.isPressed(button);
+    }
+    if (!input) return true;
+  }
+  if (optionPopup.isActive()) {
+    RenderLock lock(*this);
+    return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+  }
 
   if (lockNextConfirmRelease && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     lockNextConfirmRelease = false;
@@ -768,6 +843,12 @@ bool LibraryListActivity::handleCustomInput() {
   }
 
   return false;
+}
+
+void LibraryListActivity::handleListInput() {
+  // A shelf paint closes the shared index while opening progress and cover files.
+  RenderLock lock(*this);
+  UiListActivity::handleListInput();
 }
 
 bool LibraryListActivity::handleButtons() {
@@ -799,6 +880,10 @@ bool LibraryListActivity::handleButtons() {
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    if (!count && !openedOnly()) {
+      remedy();
+      return true;
+    }
     if (tabsFocused()) {
       stepTab(1);
       return true;
@@ -850,6 +935,7 @@ void LibraryListActivity::navigateButtons() {
 }
 
 void LibraryListActivity::buildRows(UiScreen& screen) {
+  shelfFirst = -1;
   auto& nav = activeNav();
   const int count = listCount();
   const bool authorGrouped = isAuthorSort(sortOrder);
@@ -981,6 +1067,10 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
   const int16_t readoutReserved = static_cast<int16_t>(renderer.getLineHeight(SMALL_FONT_ID) + READOUT_GAP);
   const Rect area = UITheme::getContentArea(renderer);
   const auto bottomInset = static_cast<int16_t>(renderer.getScreenHeight() - area.y - area.height);
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA && !degraded) {
+    buildShelf(screen);
+    return;
+  }
   buildHeader(screen);
   screen.setContentMarginFromScreen(
       fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
@@ -1000,6 +1090,153 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
     return;
   }
   buildRows(screen);
+}
+
+void LibraryListActivity::remedy() {
+  app.clearTapFlash();
+  if (offline)
+    promptRebuildIndex();
+  else if (!query.empty())
+    handleBackAction();
+  else
+    activityManager.goToFileBrowser();
+}
+
+void LibraryListActivity::buildShelf(UiScreen& screen) {
+  const auto a = Atelier::content(renderer, true);
+  const int right = a.x + a.width, y = a.y;
+  Atelier::status(renderer, nullptr, false, true);
+  auto hit = [&](int x, int top, int width, int height, fui::ActionId action, int value = 0) {
+    screen.frame().hit(fui::Rect{int16_t(x), int16_t(top), int16_t(width), int16_t(height)}, action, value,
+                       fui::InputTouch);
+  };
+  if (mappedInput.hasTouch()) {
+    hit(a.x - 10, y, 44, 58, ACTION_BACK);
+    renderer.drawLine(a.x + 14, y + 16, a.x + 3, y + 28, 3, true);
+    renderer.drawLine(a.x + 3, y + 28, a.x + 14, y + 40, 3, true);
+  }
+  const int x = a.x + (mappedInput.hasTouch() ? 34 : 0);
+  const int font = Atelier::headingFont(renderer, headerTitle());
+  renderer.drawText(font, x, y, renderer.truncatedText(font, headerTitle(), right - x - 163).c_str());
+  hit(right - 162, y, 54, 56, ACTION_REBUILD);
+  renderer.drawIcon(icon_refresh_cw_32_bits, right - 151, y + 10, 32);
+  hit(right - 108, y, 54, 56, ACTION_TAB, activeTab());
+  for (int j = 0; j < 3; j++)
+    renderer.fillRect(right - 97, y + 16 + j * 9, 32 - 9 * (isDescending(sortOrder) ? j : 2 - j), 3);
+  hit(right - 54, y, 54, 56, ACTION_SEARCH);
+  renderer.drawIcon(icon_search_32_bits, right - 43, y + 10, 32);
+  const int tabY = y + 58;
+  for (int i = 0; i < TAB_SLOTS; i++) {
+    const int slot = a.width / TAB_SLOTS;
+    const int left = a.x + i * slot;
+    const auto style = i == activeTab() ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    const auto name = renderer.truncatedText(UI_10_FONT_ID, tabLabel(i), slot - 12, style);
+    renderer.drawText(UI_10_FONT_ID, left + (slot - renderer.getTextWidth(UI_10_FONT_ID, name.c_str(), style)) / 2,
+                      tabY + 6, name.c_str(), true, style);
+    hit(left, tabY, slot, 46, ACTION_TAB, i);
+    if (i == activeTab()) {
+      renderer.fillRect(left + 12, tabY + 40, slot - 24, 4);
+      if (tabsFocused()) renderer.drawRoundedRect(left + 2, tabY, slot - 4, 46, 2, 6, true);
+    }
+  }
+  const int top = tabY + 50;
+  const int bottom = a.y + a.height - 32;
+  screen.setContentMarginFromScreen({int16_t(top), 0, int16_t(renderer.getScreenHeight() - bottom), 0});
+  if (offline || !listCount()) {
+    const int mid = (top + bottom) / 2;
+    const char* message = offline          ? tr(STR_SD_ERROR)
+                          : filterFailed   ? tr(STR_LIBRARY_SEARCH_UNAVAILABLE)
+                          : !query.empty() ? tr(STR_LIBRARY_NO_RESULTS)
+                          : openedOnly()   ? tr(STR_LIBRARY_NO_OPENED)
+                                           : tr(STR_LIBRARY_EMPTY);
+    renderer.drawCenteredText(UI_10_FONT_ID, mid - 62, message);
+    const char* action = offline ? tr(STR_RETRY) : query.empty() ? tr(STR_BROWSE_FILES) : tr(STR_CLEAR_SEARCH);
+    renderer.drawRoundedRect(a.x, mid - 26, a.width, 56, 2, 10, true);
+    renderer.drawCenteredText(UI_10_FONT_ID, mid - 13, action);
+    hit(a.x, mid - 26, a.width, 56, ACTION_BACK, 1);
+    return;
+  }
+  if (groupsCollapsed) return buildRows(screen);
+  auto props = makeListProps();
+  props.count = listCount();
+  props.action = ACTION_ROW;
+  props.inputMask = fui::InputTouch | fui::InputLongPress;
+  props.rowGap = 0;
+  props.rowHeight = std::clamp((bottom - top) / 4, 114, 144);
+  props.rowInset = a.x;
+  syncTabListViewport(screen, props);
+  props.partialTrailingRow = false;
+  props.rowProvider = [](void*, uint16_t entry, fui::ListItem& row) {
+    row.actionValue = entry;
+    row.label = "";
+  };
+#if FREEINK_CAP_TOUCH
+  configureSwipeDelete(screen, props);
+#endif
+  screen.list(props);
+  const int first = props.topIndex;
+  const int rows = std::min(listCount() - first, activeNav().drawnRows);
+  if (rows <= 0) return;
+  if (winTitles.size() < rows) winTitles.resize(rows);
+  if (winAuthors.size() < rows) winAuthors.resize(rows);
+  if (shelfFirst != first || winPaths.size() != rows) {
+    winPaths.resize(rows);
+    auto folders = makeUniqueNoThrow<library::LibraryIndexFile::FolderLookup[]>(rows);
+    for (int i = 0; i < rows; ++i) {
+      rowTextFor(first + i, winTitles[i], winAuthors[i], &winPaths[i], folders ? &folders[i].id : nullptr);
+    }
+    const bool resolved = folders && index.readFolders(folders.get(), rows);
+    for (int i = 0; i < rows; ++i) {
+      if (first + i < pinnedCount()) continue;
+      if (resolved && folders[i].path[0])
+        winPaths[i] = library::joinLibraryPath(folders[i].path, winPaths[i]);
+      else
+        winPaths[i].clear();
+    }
+    shelfFirst = resolved && !index.ioFailed() ? first : -1;
+  }
+  // One SD reader at a time. Materialize the visible identities before opening covers.
+  index.close();
+  for (int i = 0; i < rows; ++i) {
+    const int rowY = top + i * props.rowHeight;
+    const int width = a.width - (props.reveal && props.reveal->index == first + i ? props.reveal->width : 0);
+    renderer.fillRect(a.x, rowY, width, props.rowHeight, false);
+    if (first + i == props.selectedIndex) renderer.drawRoundedRect(a.x, rowY, width, props.rowHeight - 2, 3, 9, true);
+    const auto& path = winPaths[i];
+    const int height = props.rowHeight - 20;
+    const int textX = a.x + height * 2 / 3 + 24;
+    const int span = a.x + width - textX - 12;
+    const auto& books = RECENT_BOOKS.getBooks();
+    const auto found = std::find_if(books.begin(), books.end(), [&](const RecentBook& b) { return b.path == path; });
+    const auto pos = path.empty() ? BookProgress{} : savedBookProgress(path, found == books.end());
+    std::string thumb;
+    if (found != books.end() && !found->coverBmpPath.empty()) {
+      thumb = UITheme::getCoverThumbPath(found->coverBmpPath, std::min(a.width * 4 / 5, (a.height - 84) * 2 / 3));
+    }
+    Atelier::cover(renderer, Rect{a.x + 10, rowY + 9, height * 2 / 3, height}, thumb);
+    renderer.drawText(UI_12_FONT_ID, textX, rowY + 10,
+                      renderer.truncatedText(UI_12_FONT_ID, winTitles[i].c_str(), span, EpdFontFamily::BOLD).c_str(),
+                      true, EpdFontFamily::BOLD);
+    renderer.drawText(SMALL_FONT_ID, textX, rowY + 48,
+                      renderer.truncatedText(SMALL_FONT_ID, winAuthors[i].c_str(), span).c_str());
+    const int base = rowY + props.rowHeight - 38;
+    if (pos.unread) renderer.drawText(SMALL_FONT_ID, textX, base, tr(STR_NOT_STARTED));
+    if (pos.percent >= 0) {
+      char value[36];
+      if (pos.total && props.rowHeight >= 132) {
+        snprintf(value, sizeof(value), tr(STR_CHAPTER_PAGES), pos.page, pos.total);
+        renderer.drawText(SMALL_FONT_ID, textX, base - 25, value);
+      }
+      snprintf(value, sizeof(value), "%d%%", pos.percent);
+      Atelier::progress(renderer, Rect{textX, base + 10, span - 68, 6}, pos.percent);
+      renderer.drawText(SMALL_FONT_ID, textX + span - 56, base, value);
+    }
+  }
+  if (!index.open(library::libraryIndexPath())) {
+    offline = true;
+    LOG_ERR("LIB", "Cannot reopen shelf index");
+    requestUpdate();
+  }
 }
 
 // "12/69 books" at the bottom right: which book is selected, out of how many.

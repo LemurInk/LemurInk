@@ -16,42 +16,48 @@ uint32_t readLe32(const uint8_t* p) {
 }
 }  // namespace
 
-int loadBookProgress(const std::string& path) {
+BookProgress savedBookProgress(const std::string& path, bool unopened) {
+  if (!Storage.exists(path.c_str())) return {};
   uint8_t data[10]{};
   if (FsHelpers::hasReflowableBookExtension(path)) {
     const auto cache = Epub::findCachePath(path, "/.crosspoint");
     HalFile file;
-    if (!Storage.exists(path.c_str()) || !Storage.openFileForRead("HOME", cache + "/progress.bin", file)) return -1;
+    const auto record = cache + "/progress.bin";
+    if (!Storage.exists(record.c_str())) return {.unread = unopened && !Storage.exists(cache.c_str())};
+    if (!Storage.openFileForRead("HOME", record, file)) return {};
     const auto size = file.size();
-    if ((size != 4 && size != 6 && size != 10) || file.read(data, size) != static_cast<int>(size)) return -1;
+    if ((size != 4 && size != 6 && size != 10) || file.read(data, size) != static_cast<int>(size)) return {};
     file.close();
     const uint16_t spine = data[0] | (data[1] << 8);
     const int page = data[2] | (data[3] << 8);
     const int total = size >= 6 ? data[4] | (data[5] << 8) : 0;
     uint32_t before, through, bookSize, first;
     uint16_t spineCount = 0;
-    if (!BookMetadataCache::readProgressSizes(cache, spine, before, through, bookSize, first, &spineCount)) return -1;
-    if (Txt::isTxtOrMd(path) && !Txt::validateCache(path, cache, first)) return -1;
+    if (!BookMetadataCache::readProgressSizes(cache, spine, before, through, bookSize, first, &spineCount)) return {};
+    if (Txt::isTxtOrMd(path) && !Txt::validateCache(path, cache, first)) return {};
     // Measured at the page end, like the reader. Only the end-of-book position (spine == count) reads 100%.
     const float fraction = total > 0 && page != UINT16_MAX ? std::clamp(float(page + 1) / total, 0.0f, 1.0f) : 0;
     const float progress = (float(before) + fraction * float(through - before)) / float(bookSize);
-    return spine == spineCount ? 100 : std::clamp(static_cast<int>(progress * 100 + 0.5f), 0, 99);
+    return BookProgress::atPageEnd(progress, page, total, spine == spineCount);
   }
   if (FsHelpers::hasXtcExtension(path)) {
     auto xtc = makeUniqueNoThrow<Xtc>(path, "/.crosspoint");
     if (!xtc) {
       LOG_ERR("HOME", "OOM: XTC progress metadata");
-      return -1;
+      return {};
     }
     HalFile file;
     if (!Storage.openFileForRead("HOME", xtc->getCachePath() + "/progress.bin", file) || file.read(data, 4) != 4)
-      return -1;
+      return {};
     file.close();
-    if (!xtc->load()) return -1;
+    if (!xtc->load()) return {};
     const uint32_t page = readLe32(data);
-    if (xtc->getPageCount() == 0) return -1;
-    if (page >= xtc->getPageCount()) return 100;
-    return xtc->calculateProgress(page);
+    if (xtc->getPageCount() == 0) return {};
+    if (page >= xtc->getPageCount()) return {100};
+    return {static_cast<int>(xtc->calculateProgress(page)), static_cast<int>(page + 1),
+            static_cast<int>(xtc->getPageCount())};
   }
-  return -1;
+  return {};
 }
+
+int loadBookProgress(const std::string& path) { return savedBookProgress(path).percent; }

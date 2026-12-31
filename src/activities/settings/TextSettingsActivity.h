@@ -19,10 +19,10 @@
 // names for the Font/Style tabs.)
 class TextSettingsActivity final : public UiTabListActivity {
  public:
-  enum class Tab : uint8_t { Family, Size, Layout, Style, Count };
+  enum class Tab : uint8_t { Family, Size, Layout, Style, Overview, Count };
 
   TextSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const SdCardFontRegistry* registry,
-                       Tab initialTab = Tab::Family);
+                       std::string sample = {});
 
   void onEnter() override;
   void render(RenderLock&&) override;
@@ -54,7 +54,7 @@ class TextSettingsActivity final : public UiTabListActivity {
 
   // --- UiTabListActivity contract ---
   int listCount() const override;
-  int tabCount() const override { return static_cast<int>(Tab::Count); }
+  int tabCount() const override;
   int activeTab() const override { return static_cast<int>(tab_); }
   const char* tabLabel(int index) const override;
   void buildScreen(UiScreen& screen) override;
@@ -66,6 +66,7 @@ class TextSettingsActivity final : public UiTabListActivity {
   bool handleButtons() override;
   bool handleCustomInput() override;
 
+  void drawScales(const Rect& bounds, int height);
   void applyFamily(int listIndex);
   void applySize(int listIndex);
   // Repopulates sizes_ (and currentSizeIndex_) from the active family's

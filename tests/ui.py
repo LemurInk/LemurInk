@@ -1,65 +1,334 @@
 """Exercise the actual SDL input path with isolated cards and saved screen evidence."""
 import hashlib
+import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
 from PIL import Image
+from atelier_books import books, TRAIN, RIVER, IMAGES
 from pocket import DEVICES, prepare
 
 out = Path(".artifacts/ui").resolve()
 out.mkdir(parents=True, exist_ok=True)
 
 
-def run(key, name, actions, expected, shots, **extra):
+def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", orientation=0,
+        launches=(), routes=(), absent=False, **extra):
     d = DEVICES[key]
     exe = Path(".pio/build", d["sim"], "program").resolve()
-    folder = out / name
-    folder.mkdir(exist_ok=True)
+    folder = out / key / language / name
+    folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
         card = Path(work) / "fs_"
-        prepare(card)
-        env = dict(os.environ, SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_SCREEN_TEXT="1",
-                   CROSSPOINT_SIM_SD=str(card), CROSSPOINT_SIM_INPUT_SCRIPT=actions,
+        cache = card / ".crosspoint"
+        cache.mkdir(parents=True)
+        if language != "EN" or orientation:
+            (cache / "settings.json").write_text(json.dumps(dict(language=language, orientation=orientation)))
+        setup(card)
+        if absent:
+            (card / "blocked").touch()
+        answers = Path(work)/"routes.json"
+        answers.write_text(json.dumps(dict(unmatched="fail",routes=routes)))
+        (folder/"http.jsonl").write_text("")
+        env = dict(os.environ, CROSSPOINT_SIM_HTTP_ROUTES=str(answers),
+                   CROSSPOINT_SIM_HTTP_LOG=str(folder/"http.jsonl"), SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_SCREEN_TEXT="1",
+                   CROSSPOINT_SIM_SD=str(card / "blocked/card" if absent else card), CROSSPOINT_SIM_INPUT_SCRIPT=actions,
                    CROSSPOINT_SIM_WAIT_TIMEOUT_MS="5000", **extra)
-        with (folder / "serial.log").open("w") as log:
-            subprocess.run([exe], cwd=work, env=env, timeout=22, stdout=log,
-                           stderr=subprocess.STDOUT, check=True)
-        text = (folder / "serial.log").read_text()
-        for word in ["SCREEN: PocketInk | BOOTING", "Entering activity: Home", *expected]:
-            assert word in text, (name, word)
+        for i, script in enumerate((*launches, actions)):
+            env["CROSSPOINT_SIM_INPUT_SCRIPT"] = script
+            logfile = folder / ("serial.log" if i == len(launches) else f"setup-{i}.log")
+            with logfile.open("w") as log:
+                subprocess.run([exe], cwd=work, env=env, timeout=32, stdout=log,
+                               stderr=subprocess.STDOUT, check=True)
+        text = logfile.read_text()
+        for word in (expected if absent else ["SCREEN: PocketInk", *expected]):
+            assert word in text, (folder, word)
+        for activity in set(w for w in expected if w.startswith("Entering activity:")):
+            assert text.count(activity+"\n") == expected.count(activity), (folder, activity)
+        if name in ("ok","cancel","retry"):
+            assert (cache/"sync-receipt.json").exists()==(name=="ok")
+            assert "Fetching remote progress" in text
+        if name=="agreement":
+            assert json.loads((cache/"koreader.json").read_text())["syncOnSleep"]
+        if name=="routes":
+            version=text.split("SCREEN: PocketInk | ",1)[1].split(" | ")[1].splitlines()[0]
+            assert version in text.split("Entering activity: SettingsList")[1]
         digests = []
         for shot in shots:
             im = Image.open(Path(work) / (shot + ".bmp")).convert("L")
-            assert im.size == tuple(reversed(d["resolution"])), (key, im.size)
+            assert im.size == tuple(d["resolution"][::1 if orientation % 2 else -1])
             assert im.getextrema() == (0, 255), shot
             im.save(folder / (shot + ".png"))
             digests.append(hashlib.sha256(im.tobytes()).hexdigest())
         assert len(set(digests)) == len(shots)
-        print(name, "PASS", *shots)
+        print(key, language, name, "PASS", *shots)
         return digests
 
 
+def shared(key, language):
+    touch = "Touch" in DEVICES[key]["capabilities"]
+    action = "TAP:428,700" if touch else "ENTER"
+    run(key, "focus", f"350:SHOT:start.bmp;500:UP;800:SHOT:focus.bmp;1050:{action};1550:SHOT:settings.bmp;1800:QUIT",
+        ["Entering activity: Home", "Entering activity: SettingsList",
+         "Settings" if language == "EN" else "Ustawienia", "The night train"],
+        ["start", "focus", "settings"], setup=lambda card: books(card, TRAIN), language=language)
+    run(key, "rotated", f"500:{'TAP:95,700' if touch else 'ENTER'};1400:SHOT:page.bmp;1600:QUIT",
+        ["Entering activity: Home", "Entering activity: EpubReader", "Mara"], ["page"],
+        setup=lambda card: books(card, TRAIN), language=language, orientation=1)
+
+
+def reading(key, language):
+    touch = "Touch" in DEVICES[key]["capabilities"]
+    resume = "TAP:95,700" if touch else "ENTER"
+    home = "HOME" if touch else "BACK"
+    forward = "SWIPE:450,310,80,310,190" if touch else "DOWN"
+    reverse = "SWIPE:80,310,450,310,190" if touch else "UP"
+    pl = language == "PL"
+    for book, first, second in [(TRAIN,"Mara","silver | on"), (RIVER,"willows","Orchids")]:
+        setup = lambda card: books(card, book)
+        name = Path(book).stem
+        actions = f"450:{resume};1200:SHOT:first.bmp;1500:{forward};2200:SHOT:next.bmp;2500:{reverse};3200:{forward};4000:{home};4650:SHOT:home.bmp;"
+        for i in range(5):
+            actions += f"{5000+1400*i}:{resume};{5700+1400*i}:{home};"
+        run(key, name, actions+"12500:QUIT",
+            ["Entering activity: EpubReader"]*6 + ["Entering activity: Home"]*7 +
+            [first, second, "100%", "Kontynuuj" if pl else "Continue", "Rozdz." if pl else "Ch."],
+            ["first","next","home"], setup=setup, language=language)
+        log = (out/key/language/name/"serial.log").read_text()
+        for visit in log.split("Entering activity: EpubReader")[2:]:
+            assert second in visit.split("Exiting activity: EpubReader")[0], name
+    run(key, "sleep-book", f"500:{resume};1100:{forward};1950:SLEEP;4500:UP;7000:QUIT",
+        ["silver | on", "wake.bmp"], ["wake"], setup=lambda card: books(card, TRAIN), language=language,
+        CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_WAKE="1000:SHOT:wake.bmp;1500:QUIT")
+    assert "silver | on" in (out/key/language/"sleep-book/serial.log").read_text().split("Entering activity: EpubReader")[-1]
+    for case, current, expected in [("empty", None, "Dodaj" if pl else "Add books"),
+                                    ("removed", "Gone.epub", "Brak" if pl else "Book missing")]:
+        run(key, case, "600:SHOT:home.bmp;850:QUIT", [expected, "Biblioteka" if pl else "Library"],
+            ["home"], setup=lambda card: books(card,current,empty=not current), language=language)
+    run(key, "no-card", "600:SHOT:error.bmp;850:QUIT", ["Reinsert SD card"], ["error"], absent=True)
+
+
+def library(key, language):
+    pl = language == "PL"
+    touch = key == "eego"
+    enter = "450:TAP:270,700;" if touch else "350:DOWN;650:ENTER;"
+    tabs = ("Ostatnie | Autorzy | Tytuły" if pl else "Recent | Authors | Titles")
+    controls = ("1200:TAP:100,145;1600:TAP:265,145;2000:TAP:265,145;2400:TAP:430,145;2800:TAP:430,145;"
+                "3400:TAP:45,82;" if touch else
+                "1200:ENTER:1150;2550:ENTER;2900:ENTER:1150;4300:ENTER;4700:ENTER:1150;6200:BACK;")
+    run(key, "library", enter+"1050:SHOT:shelf.bmp;"+controls+"6750:QUIT",
+        ["Entering activity: Home"]*2+["Entering activity: Library",tabs,"Unknown.epub","Żółty",
+        "Nie rozpoczęto" if pl else "Not started"],["shelf"],setup=lambda c:books(c,TRAIN),language=language)
+    run(key, "empty-library", "400:"+("TAP:155,700" if touch else "ENTER")+";1100:SHOT:empty.bmp;1450:"+
+        ("TAP:260,454" if touch else "ENTER")+";2100:QUIT",
+        ["Entering activity: Library", "Entering activity: FileBrowser"],["empty"],
+        setup=lambda c:books(c,empty=True),language=language)
+    if touch:
+        run(key,"search",enter+"1000:TAP:480,80;1550:TAP:252,537;1850:TAP:199,537;2200:TAP:465,720;"
+            "2700:SHOT:result.bmp;3000:TAP:230,225;3800:HOME;4600:TAP:270,700;5300:QUIT",
+            ["Entering activity: Library"]*2+["Entering activity: KeyboardEntry","Entering activity: EpubReader","Mara"],
+            ["result"], setup=books, language=language)
+        last=(out/key/language/"search/serial.log").read_text().split("Entering activity: Library")[-1]
+        assert "“tr”" in last and "night train" in last, last[-300:]
+        run(key,"miss",enter+"1000:TAP:480,80;1500:TAP:50,540;1800:TAP:50,540;2100:TAP:460,720;"
+            "2600:SHOT:miss.bmp;3000:TAP:270,454;3550:TAP:365,80;4050:QUIT",
+            ["Wyczyść wyszukiwanie" if pl else "Clear search","Wczytywanie książek" if pl else "Reading your books"],
+            ["miss"],setup=books,language=language)
+        assert (out/key/language/"miss/serial.log").read_text().count("[LIB] reconciled:") >= 2
+
+
+def typography(key, language):
+    touch = key == "eego"
+    enter = ("400:TAP:95,700;950:TAP:280,390;1350:TAP:275,720;1750:TAP:150,414;" if touch else
+             "400:ENTER;950:ENTER;1350:UP;1750:ENTER;")
+    back = "SWIPE:2,350,240,350,160" if touch else "BACK"
+    run(key, "text", enter+"2350:SHOT:panel.bmp;2600:"+back+";3250:"+back+";3900:SHOT:page.bmp;4200:QUIT",
+        ["Entering activity: TextSettings", "Obrazki" if language=="PL" else "Images", "This | EPUB"],
+        ["panel","page"], setup=lambda c:books(c,IMAGES), language=language)
+    log = (out/key/language/"text/serial.log").read_text().split("Entering activity: TextSettings")[1]
+    assert "This | EPUB" in log.split("Exiting activity: TextSettings")[0]
+    assert "This | EPUB" in log.split("Exiting activity: TextSettings")[1]
+
+
+    if touch:
+        edits = (enter+"2250:TAP:145,495;2750:TAP:265,446;3200:SHOT:size.bmp;"
+                 "3650:TAP:160,720;4050:TAP:265,383;4500:TAP:160,720;4900:TAP:265,507;"
+                 "5400:TAP:160,720;5800:TAP:265,446;6300:SHOT:mode.bmp;6650:TAP:45,65;7300:HOME;8250:QUIT")
+        run(key,"type-restart",enter+"2300:SHOT:saved.bmp;2600:QUIT",
+            ["16 pt","Pomijaj" if language=="PL" else "Suppress","This | EPUB"],
+            ["size","mode"], launches=[edits],setup=lambda c:books(c,IMAGES),language=language)
+
+
+def settings(key, language):
+    touch = key == "eego"
+    enter = "400:TAP:428,700;" if touch else "350:UP;650:ENTER;"
+    back = "SWIPE:2,350,240,350,160" if touch else "BACK"
+    actions = enter+"1150:SHOT:root.bmp;"
+    t=1450
+    for i in range(6):
+        if not touch and i:
+            actions+=f"{t}:DOWN;"
+            t+=300
+        action = f"TAP:180,{297+i*66}" if touch else "ENTER"
+        actions+=f"{t}:{action};{t+600}:{back};"
+        t+=1200
+    actions+=f"{t}:SHOT:focus.bmp;{t+300}:{back};{t+1100}:QUIT"
+    run(key, "routes",actions,["Entering activity: SettingsList"]+["Entering activity: Settings"]*4+["Entering activity: SyncStatus","Entering activity: NetworkModeSelection",
+        "Importuj książki" if language=="PL" else "Import books", "System"],
+        ["root","focus"],setup=lambda c:books(c,TRAIN),language=language)
+
+
+def sync_card(card, current=TRAIN, smart=False):
+    books(card,current)
+    cache=card/".crosspoint"
+    (cache/"koreader.json").write_text(json.dumps(dict(cfgVersion=3,username="reader",
+        password="test-only",serverUrl="https://sync.invalid",serverType=1,syncBehavior=int(smart),
+        syncClippings=False,sendMetadata=False)))
+    (cache/"wifi.json").write_text(json.dumps(dict(lastConnectedSsid="Fixture",
+        credentials=[dict(ssid="Fixture",password="test-only")])))
+
+
+def sync(key,language):
+    touch=key=="eego"
+    enter=("400:TAP:428,700;950:TAP:175,429;" if touch else
+           "400:UP;750:ENTER;1150:DOWN;1450:DOWN;1750:ENTER;")
+    back="SWIPE:2,350,240,350,160" if touch else "BACK"
+    for case,setup in [("setup",lambda c:books(c,TRAIN)),("unread",sync_card)]:
+        run(key,case,enter+f"2400:SHOT:status.bmp;2800:{back};3500:QUIT",
+            ["Entering activity: SyncStatus","Konto" if language=="PL" else "Sync account"],
+            ["status"],setup=setup,language=language)
+        assert not (out/key/language/case/"http.jsonl").read_text()
+    if not touch or language!="EN":
+        return
+    local="400:TAP:95,700;1200:HOME;2100:QUIT"
+    for case,status,smart,extra,n in [
+        ("ok",404,True,"",3),("retry",500,False,"3800:TAP:260,715;",2),
+        ("cancel",200,False,"3900:SWIPE:2,350,255,350,160;",1)]:
+        routes=[dict(method="GET",url="https://sync.invalid/syncs/progress/*",status=status,
+                     body=dict(progress="/body/DocFragment[2]/body/p[1]/text().0",percentage=0.65,device="fixture")),
+                dict(method="PUT",url="https://sync.invalid/syncs/progress",status=200,body={})]
+        run(key,case,enter+"1450:SHOT:status.bmp;1850:TAP:265,695;1990:TAP:265,695;2950:SHOT:result.bmp;"+
+            extra+"6350:QUIT",["Entering activity: SyncStatus","Entering activity: KOReaderSync"],
+            ["status","result"],launches=[local],routes=routes,setup=lambda c:sync_card(c,smart=smart),
+            CROSSPOINT_SIM_WIFI_NETWORKS="Fixture:-40",CROSSPOINT_SIM_WIFI_CONNECT="success")
+        folder=out/key/language/case
+        requests=[r for r in (folder/"http.jsonl").read_text().splitlines() if "/syncs/progress" in r]
+        assert len(requests)==n,requests
+        log=(folder/"serial.log").read_text()
+        assert {"ok":"Progress synced","retry":"Retry","cancel":"Apply remote progress"}[case] in log
+        if case=="cancel":
+            assert "Mara" in log.split("Cancelled")[-1]
+        assert sum(json.loads(r)["method"]=="PUT" for r in requests)==(case=="ok")
+
+
+def reflow_offset():
+    from story import create_epub, make_chapter
+
+    def setup(card):
+        sync_card(card)
+        text = "".join(f"<p>Marker{i:02} on the coast. A bird landed on the window and folded its wings after the rain.</p>"
+                       for i in range(66))
+        create_epub(card/TRAIN, "The night train", [("Harbour",make_chapter("Harbour",text)),
+                    ("Return",make_chapter("Return","<p>Last stop.</p>"))])
+
+    run("x4","reflow-offset","400:ENTER;1100:DOWN;1600:DOWN;2100:SHOT:before.bmp;2450:ENTER;2900:UP;3250:ENTER;"
+        "3650:DOWN;3950:DOWN;4300:ENTER;4750:DOWN;5150:ENTER;5600:BACK;6000:UP;6350:UP;7050:ENTER;7550:SHOT:sync.bmp;"
+        "7950:BACK;8600:SHOT:after.bmp;8850:BACK;9500:ENTER;10400:QUIT",
+        ["Entering activity: EpubReader"]*2+["Entering activity: TextSettings","Entering activity: SyncStatus"],
+        ["before","sync","after"],setup=setup)
+    folder=out/"x4/EN/reflow-offset"
+    assert not (folder/"http.jsonl").read_text()
+    before, rest=(folder/"serial.log").read_text().split("Entering activity: TextSettings")
+    reflow, after=rest.split("Entering activity: SyncStatus")
+    anchor=re.findall(r"Marker[0-9]+",before.split("Entering activity: EpubReaderMenu")[0].split("SCREEN:")[-1])[0]
+    assert anchor in reflow.split("Exiting activity: TextSettings")[-1]
+    panels=[line for line in after.splitlines() if "SCREEN:" in line and "Ch. " in line]
+    assert anchor in panels[-1] and "Now reading" in panels[-2]
+    assert panels[-2].split("Ch. ")[1].split(" | ")[0] == panels[-1].split("Ch. ")[1].split(" | ")[0]
+    assert re.findall(r"([0-9]+)%",panels[-2])[-1] == re.findall(r"([0-9]+)%",panels[-1])[-1]
+
+
+def agreement():
+    run("eego","agreement","450:SHOT:home.bmp;700:TAP:270,700;1350:SHOT:shelf.bmp;1650:TAP:45,82;"
+        "2250:TAP:428,700;2750:TAP:160,430;3300:SHOT:status.bmp;3600:TAP:205,630;4000:TAP:45,80;"
+        "4550:TAP:45,80;5200:TAP:95,700;5900:SHOT:page.bmp;6250:QUIT",
+        ["Entering activity: Home"]*3+["Entering activity: Library","Entering activity: SettingsList",
+        "Entering activity: SyncStatus","Entering activity: EpubReader","Mara"],
+        ["home","shelf","status","page"],launches=["400:TAP:95,700;1250:HOME;2150:QUIT"],setup=sync_card)
+    folder=out/"eego/EN/agreement"
+    assert not (folder/"http.jsonl").read_text()
+    panels=[line for line in (folder/"serial.log").read_text().splitlines() if "SCREEN:" in line and "Ch. " in line]
+    assert len(panels)>=4
+    for part in ["Now reading","Authors","Sync now","Mara"]:
+        assert any(part in line for line in panels),part
+    assert len({re.search(r"Ch[.] (\d+/\d+)",line)[1] for line in panels})==1
+    assert len({re.findall(r"(\d+)%",line)[-1] for line in panels})==1
+
+    def remap(card):
+        sync_card(card)
+        (card/".crosspoint/settings.json").write_text(json.dumps(dict(frontButtonBack=1,frontButtonConfirm=0)))
+    run("x4","reader-sync","400:BACK;1000:BACK;1500:UP;1850:UP;2200:UP;2550:BACK;3150:SHOT:sync.bmp;"
+        "3550:ENTER;4300:QUIT",["Entering activity: SyncStatus","Sync now","Mara"],["sync"],setup=remap)
+    assert not (out/"x4/EN/reader-sync/http.jsonl").read_text()
+
+    # Reopen the menu directly from a size change. Sync must wait for the new page.
+    run("x4","reflow","400:ENTER;950:ENTER;1350:UP;1750:ENTER;2150:DOWN;2450:DOWN;2800:ENTER;"
+        "3250:DOWN;3650:ENTER;4100:BACK;4500:UP;4850:UP;5550:ENTER;5950:SHOT:sync.bmp;6250:ENTER;8400:QUIT",
+        ["Entering activity: TextSettings", "16 pt", "Entering activity: SyncStatus", "Entering activity: KOReaderSync"],
+        ["sync"], setup=sync_card, CROSSPOINT_SIM_WIFI_NETWORKS="Fixture:-40", CROSSPOINT_SIM_WIFI_CONNECT="success")
+    log=(out/"x4/EN/reflow/serial.log").read_text()
+    page, status=log.split("Entering activity: SyncStatus")
+    assert "Mara" in page.split("Exiting activity: TextSettings")[-1]
+    assert "Ch. 1/2" in page and "Ch. 1/2" in status
+    assert "23%" in page and "23%" in status
+    reflow_offset()
+    for orientation in (1,2,3):
+        run("x4",f"rot{orientation}","400:ENTER;950:ENTER;1350:UP;1750:ENTER;2300:SHOT:text.bmp;2600:BACK;"
+            "3000:UP;3400:UP;4200:ENTER;4850:SHOT:status.bmp;5200:QUIT",
+            ["Entering activity: TextSettings","Entering activity: SyncStatus","Sync now"],
+            ["text","status"],setup=sync_card,orientation=orientation)
+    run("x4","quick-more","400:ENTER:920;1500:BACK;1810:ENTER:930;2940:BACK;3400:ENTER;4400:QUIT",
+        ["Entering activity: EpubReader","Browse Files","Mara"],[],setup=lambda c:books(c,TRAIN))
+    assert (out/"x4/EN/quick-more/serial.log").read_text().count(" | More | Now reading") == 3
+    run("x4","quick-select","400:DOWN;650:ENTER;1150:ENTER;1320:ENTER;1490:DOWN;1640:ENTER;2600:QUIT",
+        ["Entering activity: Library","Entering activity: EpubReader","Mixed Format Tests"],[],
+        setup=lambda c:books(c,TRAIN))
+
+
 if __name__ == "__main__":
+    if "--atelier" in sys.argv:
+        for key in ("eego","x4"):
+            for language in ("EN","PL"):
+                for suite in (shared,library,typography,settings,sync):
+                    suite(key,language)
+        agreement()
+        reading("eego","EN")
+        reading("x4","PL")
+        sys.exit(0)
     for key in sys.argv[1:] or ["eego"]:
+        if key in ("eego", "x4"):
+            for language in ("EN", "PL"):
+                shared(key, language)
         touch = "Touch" in DEVICES[key]["capabilities"]
-        action = "TAP:0.35,0.45" if touch else "ENTER"
-        run(key, key, f"400:SHOT:home.bmp;650:{action};1150:SHOT:library.bmp;1400:QUIT",
-            ["Entering activity: FileBrowser", "SD card", "Night Train"], ["home", "library"])
+        action = "TAP:0.85,0.1;1050:TAP:0.35,0.45" if touch else "ENTER:950;2100:ENTER"
+        run(key, "FileBrowser", f"400:SHOT:home.bmp;650:{action};2750:SHOT:files.bmp;3000:QUIT",
+            ["PocketInk | BOOTING", "Entering activity: Home", "Entering activity: FileBrowser", "SD card", "Night Train"], ["home", "files"])
         if key != "eego":
             continue
-        hashes = run(key, "read", "500:TAP:200,345;1000:TAP:200,121;1650:SHOT:first.bmp;"
-                     "1900:SWIPE:450,310,80,310,190;2700:SHOT:second.bmp;3000:QUIT",
+        hashes = run(key, "read", "350:TAP:470,78;850:TAP:200,345;1350:TAP:200,121;2050:SHOT:first.bmp;"
+                     "2300:SWIPE:450,310,80,310,190;3100:SHOT:second.bmp;3350:QUIT",
                      ["Entering activity: EpubReader", "Mara", "Three | flashes"], ["first", "second"])
         baseline = Path("tests/a4.sha256")
         if baseline.exists():
-            assert hashes == baseline.read_text().split(), "Review .artifacts/ui/read before updating baseline"
+            assert hashes == baseline.read_text().split(), "Review .artifacts/ui/eego/EN/read before updating baseline"
         print("Page hashes", *hashes)
-        run(key, "settings", "600:TAP:200,560;1100:SHOT:settings.bmp;1300:QUIT",
-            ["Entering activity: SettingsList", "Controls | Library | Connectivity"], ["settings"])
-        run(key, "offline", "520:TAP:200,490;1050:TAP:200,300;1950:SHOT:home.bmp;2300:QUIT",
+        run(key, "settings", "600:TAP:428,700;1100:SHOT:settings.bmp;1300:QUIT",
+            ["Entering activity: SettingsList", "Import books"], ["settings"])
+        run(key, "offline", "350:TAP:470,78;850:TAP:200,490;1400:TAP:200,300;2350:SHOT:home.bmp;2600:QUIT",
             ["Failed to start Access Point!"], ["home"], CROSSPOINT_SIM_WIFI_AP="fail")
         run(key, "power", "700:SLEEP;3400:UP;5400:QUIT",
             ["PocketInk | SLEEPING", "wake.bmp"], ["wake"],

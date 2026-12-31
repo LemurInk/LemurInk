@@ -112,13 +112,15 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 ### 3.1 Home Screen
 
-The Home screen is the main entry point to the firmware. From here you can navigate to **[Reading Mode](#4-reading-mode)** with the most recently read book, **[Browse Files](#33-browse-files-screen)**, the **[Library](#34-library-screen)**, **[File Transfer](#35-file-transfer-screen)**, or **[Settings](#36-settings)**.
+In the default Lyra theme, choose **Continue** to reopen the book shown on Home. Touch the action or use the direction keys and **Confirm**. **Library** opens the index and **Settings** opens the device controls. Tap **More** or hold **Confirm** to reach the other Home actions, including file transfers and any enabled catalogue or plugin shortcut. **Back** closes that menu.
 
-When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
+When the latest file is missing, restore the card or choose another title in Library. To add books, open **Settings → Import books**. A patterned book stands in for missing cover art.
 
 ### 3.2 Reading Mode
 
-See [Reading Mode](#4-reading-mode) below for more information.
+In Lyra, the wave motif appears only on Home. Reading starts directly below the status strip. Your status bar preferences control whether it shows a title. The percentage measures the whole book through the end of the displayed page. The two numbers beside **Ch.** count pages in the current chapter. They can change when you change type size. Unknown counts are omitted. See [Reading Mode](#4-reading-mode) for navigation.
+
+For a live sample, open **Text Settings** in the reader menu. In the touch toolbar, tap **Text**, then the font row. The **Aa** panel offers the installed families and sizes, line spacing, margins and image handling. You can show images normally, use placeholders, hide them or use black and white. Use the other tabs for advanced controls. Changes save as you make them. **Back** dismisses a picker first, then the panel. The reader uses a saved text position to keep your passage in view when the layout changes. Without page text, the preview uses a translated sample.
 
 ### 3.3 Browse Files Screen
 
@@ -131,11 +133,11 @@ The Browse Files screen acts as a file and folder browser. The full path to the 
 
 ### 3.4 Library Screen
 
-The Library indexes up to 4,096 supported books on the SD card and shows their titles and authors without requiring you to remember their folders. Its three tabs provide different views. An arrow beside the active tab shows the sort direction:
+The Library indexes up to 4,096 supported books on the SD card and shows their titles and authors without requiring you to remember their folders. Its three tabs provide different views. In Lyra the active tab is underlined. The three bars beside Search show the sort direction. Tap them to reverse it. Returning from a book restores its selection, search and sort order while the device stays on. Use **Clear search** after a miss or **Browse Files** if the index is empty.
 
 - **Recent** shows the books you opened most recently (up to ten) at the top, followed by the rest of the library ordered by when each file arrived on the card. Down shows the newest first; up shows the oldest files first, without the opened books on top. With **Hide New Files in Recent** turned on, the tab lists only the books you opened: down shows the most recently opened first, and up shows the least recently opened first. The setting applies only while no search is active; search results include books you have not opened.
-- **Title** groups books by the first letter of the title. Up sorts A-Z and down sorts Z-A. Titles beginning with numbers or punctuation appear under `#`; letters from non-English scripts, including Hebrew, have their own groups.
-- **Author** groups books by author. Up sorts A-Z and down sorts Z-A.
+- **Authors** groups books by author. Up sorts A-Z and down sorts Z-A.
+- **Titles** groups books by the first letter of the title. Up sorts A-Z and down sorts Z-A. Titles beginning with numbers or punctuation appear under `#`; letters from non-English scripts, including Hebrew, have their own groups.
 
 `My Clippings.txt` and `crash_report.txt` at the root of the SD card are not listed in the Library. They remain available in the file browser.
 
@@ -212,6 +214,8 @@ The CrossPoint plugin will connect to your device, create a folder for the book'
 Books cannot be removed from your device through Calibre. Use the web interface instead.
 
 ### 3.6 Settings
+
+The version appears under the PocketInk wordmark. Start with **Display**, **Controls**, **Sync**, **Import books**, **System** or **Connectivity**. Scroll for **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. Available controls depend on the hardware.
 
 Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
@@ -464,9 +468,9 @@ It also interoperates with KOReader apps/devices when they use the same server a
 
 - **CrossPoint** - For the default service or a self-hosted CrossPoint-compatible sync server. Sends standard KOReader progress plus CrossPoint's richer reading position when available.
 - **KoSync** - For standard KOReader Sync servers such as `sync.koreader.rocks` or `koreader/kosync`. Uses the strict standard payload without CrossPoint-specific rich position data.
-- **Other** - For custom servers that explicitly support CrossPoint's enhanced payload. Rich position is enabled, and when **Send Metadata** is on CrossPoint may also send recognized ISBN, ASIN, series name, and series index in addition to title/author metadata.
+- **Other** - For custom servers that explicitly support CrossPoint's enhanced payload. Rich position is enabled, and when **Send Document Metadata** is on CrossPoint may also send recognized ISBN, ASIN, series name, and series index in addition to title/author metadata.
 
-**Send Metadata** remains the privacy switch for bibliographic data. Turn it off if you want to sync progress without sending title, author, ISBN/ASIN, or series information.
+**Send Document Metadata** remains the privacy switch for bibliographic data. Turn it off if you want to sync progress without sending title, author, ISBN/ASIN, or series information.
 
 ##### Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)
 
@@ -594,7 +598,10 @@ If you use the HTTPS listener, use `https://<server-ip>:7200` (`curl -k` only fo
 
 ##### Syncing While Reading
 
-Once any of the options above is set up, press **Confirm** while reading to open the reader menu, then select **Sync Progress**. Alternatively, set **Settings -> Controls -> Front buttons -> Menu long press** to **CrossPoint Sync** and hold Confirm to launch sync directly.
+Open **Sync Progress** from the reader menu or **Settings → Sync** for the most recent book. Opening this screen leaves Wi-Fi and the sleep preference alone. Select **Sync account** to configure your service. Open a supported EPUB and read a page before syncing. Check the title, then choose **Sync now**. If prompted to compare positions, **Back** cancels. A failure offers **Retry**. The result appears before the reader restarts after Wi-Fi use.
+
+**Last sync** appears in UTC when the reader has a trustworthy clock and its latest confirmed exchange matches this account and book. Failed and cancelled requests leave the last confirmation unchanged. With **Send Document Metadata** off, progress uploads omit optional book details, including filename and plugin sidecar fields. The server still receives a document identifier, position and device information. The protocol can report the start of the displayed page while the reading bar counts through its end.
+
 
 - **Sync Clippings** is off by default. Enable it only for a compatible CrossPoint Sync server; manual **Sync Progress** then uploads and downloads this book’s clippings too. Leave it off for ordinary KOSync servers.
 - With the server type set to **CrossPoint** or **Other**, manual **Sync Progress** also syncs this book's bookmarks and uploads your reading sessions, if the server offers these features. If it does not, or this step fails, progress sync still continues.
@@ -766,7 +773,7 @@ Available options include:
 - **Take screenshot** – Save a screenshot of the current page to the `screenshots/` folder.
 - **Show page as QR** – Display a QR code encoding the current reading position.
 - **Go Home** – Close the book and return to the Home screen.
-- **Sync Progress** – Push or pull reading progress with a KOReader sync server (see [KOReader Sync Quick Setup](#367-koreader-sync-quick-setup)). This entry appears when sync credentials are saved or an enabled plugin subscribes to device events. Without sync credentials, it connects to Wi-Fi to send queued plugin events.
+- **Sync Progress** – Push or pull reading progress with a KOReader sync server (see [KOReader Sync Quick Setup](#367-koreader-sync-quick-setup)). This entry always opens local status. Choose **Sync now** to start a transfer. If no account is configured and an enabled plugin subscribes to device events, choose **Plugins** to connect to Wi-Fi and send queued events.
 - **Delete Book Cache** – Clear the cached layout data for the current book, forcing a re-index on next open.
 
 Press **Back** at any time to close the menu and return to your current page.

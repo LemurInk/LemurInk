@@ -95,6 +95,12 @@ class ActivityManager {
   void goToSettings(SettingsSection openSection = SettingsSection::End);
   void goToFileBrowser(std::string path = {});
   bool goToLibrary();
+  struct LibraryReturn {
+    std::string path, query;
+    int tab = 0;
+    uint8_t descending = 1;
+    int top = 0;
+  } libraryReturn;
   void goToBrowser();
   void goToPlugins();
   bool goToReader(std::string path, bool allowFastInitialRefresh = false);

@@ -95,3 +95,16 @@ class LyraTheme : public BaseTheme {
   void drawEmptyRecents(const GfxRenderer& renderer, const Rect rect) const;
   bool showsFileIcons() const override { return true; }
 };
+
+namespace Atelier {
+int headingFont(const GfxRenderer& renderer, const char* text);
+constexpr int ICON = 32;
+constexpr int STATUS = 34;
+Rect content(const GfxRenderer& renderer, bool hints = false);
+void status(const GfxRenderer& renderer, const char* chapter = nullptr, bool reading = false, bool hints = false);
+void header(const GfxRenderer& renderer, const char* title, bool touch);
+void waves(const GfxRenderer& renderer, Rect area);
+void action(const GfxRenderer& renderer, Rect area, UIIcon icon, const char* label, bool focused);
+void progress(const GfxRenderer& renderer, Rect area, int percent);
+void cover(const GfxRenderer& renderer, Rect area, const std::string& thumbnail);
+}  // namespace Atelier

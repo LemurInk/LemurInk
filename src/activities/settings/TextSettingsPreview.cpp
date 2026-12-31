@@ -40,7 +40,7 @@ void relayout(PreviewLayout& layout, const GfxRenderer& renderer, int fontId, in
                     SETTINGS.paragraphIndentSpaces);
 
   // Feed one space-separated word at a time; addWord handles NFC/CJK/RTL/focus splitting
-  const char* text = I18N.get(StrId::STR_FONT_PREVIEW_TEXT);
+  const char* text = layout.sample.empty() ? I18N.get(StrId::STR_READING_SAMPLE) : layout.sample.c_str();
   std::string word;
   for (const char* p = text;; p++) {
     if (*p == ' ' || *p == '\0') {
@@ -110,7 +110,8 @@ void renderPreview(const GfxRenderer& renderer, PreviewLayout& layout, int previ
                        .hyphenation = SETTINGS.hyphenationEnabled != 0};
   if (key != layout.key) {
     if (auto* fcm = renderer.getFontCacheManager()) {
-      fcm->prewarmCache(fontId, I18N.get(StrId::STR_FONT_PREVIEW_TEXT), SETTINGS.focusReadingEnabled ? 0x03 : 0x01);
+      fcm->prewarmCache(fontId, layout.sample.empty() ? I18N.get(StrId::STR_READING_SAMPLE) : layout.sample.c_str(),
+                        SETTINGS.focusReadingEnabled ? 0x03 : 0x01);
     }
     relayout(layout, renderer, fontId, textWidth);
     layout.key = key;
@@ -119,7 +120,7 @@ void renderPreview(const GfxRenderer& renderer, PreviewLayout& layout, int previ
   // Draw the sample twice so the paragraph gap is visible
   int y = top + previewPadding;
   const int textBottomLimit = top + height - labelReserved;
-  for (int paragraph = 0; paragraph < 2; paragraph++) {
+  for (int paragraph = 0; paragraph < (layout.sample.empty() ? 2 : 1); paragraph++) {
     for (const auto& line : layout.lines) {
       if (y + lineH > textBottomLimit) return;
       line->render(renderer, fontId, textLeft, y);

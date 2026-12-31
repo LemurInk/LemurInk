@@ -96,6 +96,8 @@ void CrossPointWebServerActivity::onEnter() {
     return;
   }
 
+  if (selectedMode) return onNetworkModeSelected(*selectedMode);
+
   // Launch network mode selection subactivity
   LOG_DBG("WEBACT", "Launching NetworkModeSelectionActivity...");
   startActivityForResult(std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInput),

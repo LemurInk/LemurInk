@@ -50,3 +50,8 @@ flake.*
 .env
 .env.*
 *.pem
+
+*.log
+*.tmp
+*.swp
+Thumbs.db

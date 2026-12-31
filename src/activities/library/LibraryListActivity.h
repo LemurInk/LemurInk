@@ -53,6 +53,7 @@ class LibraryListActivity final : public UiTabListActivity {
   void onTabAction(int index) override;
   void stepTab(int direction) override;
   bool handleCustomInput() override;
+  void handleListInput() override;
   bool handleButtons() override;
   void navigateButtons() override;
   // The FreeInkUI header owns both the title and search touch target.
@@ -109,7 +110,8 @@ class LibraryListActivity final : public UiTabListActivity {
   int rowFor(int entry) const;
   // fileName, when asked for, is the on-card name the row's icon derives from
   // (the display title may come from metadata and carry no extension).
-  bool rowTextFor(int entry, std::string& title, std::string& author, std::string* fileName = nullptr);
+  bool rowTextFor(int entry, std::string& title, std::string& author, std::string* fileName = nullptr,
+                  uint16_t* folderId = nullptr);
   uint32_t titleInitialFor(int entry);
   bool buildGroupStarts();
   int groupForBook(int bookEntry) const;
@@ -119,6 +121,14 @@ class LibraryListActivity final : public UiTabListActivity {
   void buildHeader(UiScreen& screen);
   // Materializes ListItems and their strings for the visible window only.
   void buildRows(UiScreen& screen);
+  void buildShelf(UiScreen& screen);
+  void restoreBook();
+  void remedy();
+  std::vector<std::string> winPaths;
+  int shelfFirst = -1;
+  bool offline = false;
+  int previousTop = 0;
+  int previousSelection = 0;
   static void formatInitialHeading(uint32_t initial, std::string& out);
   void formatAuthorHeading(const std::string& author, std::string& out) const;
   void drawPositionReadout() const;

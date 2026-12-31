@@ -31,10 +31,23 @@
 namespace fui = freeink::ui;
 
 namespace {
-// One action id for both interactive states: the compare rows (SHOWING_RESULT)
-// and the upload button (NO_REMOTE_PROGRESS) never coexist, so state
-// disambiguates them in the handler.
+// Compare, upload and retry are mutually exclusive.
 constexpr fui::ActionId ACTION_ROW = 1;
+
+const char* transferError(KOReaderSyncClient::Error error) {
+  switch (error) {
+    case KOReaderSyncClient::AUTH_FAILED:
+      return tr(STR_AUTH_FAILED);
+    case KOReaderSyncClient::SERVER_ERROR:
+      return tr(STR_FEED_SERVER_ERROR);
+    case KOReaderSyncClient::LOW_MEMORY:
+      return tr(STR_MEMORY_ERROR);
+    case KOReaderSyncClient::NO_CREDENTIALS:
+      return tr(STR_NO_CREDENTIALS_MSG);
+    default:
+      return tr(STR_CONNECTION_FAILED);
+  }
+}
 }  // namespace
 
 KOReaderSyncActivity::KOReaderSyncActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -83,7 +96,7 @@ void KOReaderSyncActivity::saveProgressAndReturn(int spineIndex, int page) {
     requestUpdate(true);
     return;
   }
-  returnToReader();
+  completeAlreadySynced();
 }
 
 void KOReaderSyncActivity::returnToReader() { activityManager.goToReader(epubPath); }
@@ -94,7 +107,17 @@ bool KOReaderSyncActivity::smartSyncEnabled() const {
 
 void KOReaderSyncActivity::markAutoReturn() { autoReturnAt = millis() + AUTO_RETURN_DELAY_MS; }
 
+void KOReaderSyncActivity::cancelSync() {
+  {
+    RenderLock lock(*this);
+    state = CANCELLED;
+  }
+  markAutoReturn();
+  requestUpdate(true);
+}
+
 void KOReaderSyncActivity::completeAlreadySynced() {
+  if (!pluginEventsOnly) syncEngine::confirm(epubPath);
   {
     RenderLock lock(*this);
     state = SYNC_COMPLETE;
@@ -106,7 +129,7 @@ void KOReaderSyncActivity::completeAlreadySynced() {
 void KOReaderSyncActivity::onWifiSelectionComplete(const bool success) {
   if (!success) {
     LOG_DBG("KOSync", "WiFi connection failed, exiting");
-    returnToReader();
+    cancelSync();
     return;
   }
 
@@ -200,7 +223,7 @@ void KOReaderSyncActivity::performSync() {
     {
       RenderLock lock(*this);
       state = SYNC_FAILED;
-      statusMessage = KOReaderSyncClient::errorString(result);
+      statusMessage = transferError(result);
     }
     requestUpdate(true);
     return;
@@ -213,7 +236,7 @@ void KOReaderSyncActivity::performSync() {
     {
       RenderLock lock(*this);
       state = SYNC_FAILED;
-      statusMessage = "";
+      statusMessage = tr(STR_POSITION_ERROR);
     }
     requestUpdate(true);
     return;
@@ -320,12 +343,13 @@ void KOReaderSyncActivity::performUpload() {
     {
       RenderLock lock(*this);
       state = SYNC_FAILED;
-      statusMessage = KOReaderSyncClient::errorString(result);
+      statusMessage = transferError(result);
     }
     requestUpdate();
     return;
   }
 
+  syncEngine::confirm(epubPath);
   {
     RenderLock lock(*this);
     state = UPLOAD_COMPLETE;
@@ -349,6 +373,23 @@ void KOReaderSyncActivity::onEnter() {
     return;
   }
 
+  connect();
+}
+
+void KOReaderSyncActivity::connect() {
+  closeRouting();
+  if (!Storage.exists(epubPath.c_str())) {
+    RenderLock lock(*this);
+    state = SYNC_FAILED;
+    statusMessage = tr(STR_MISSING_BOOK);
+    requestUpdate();
+    return;
+  }
+  {
+    RenderLock lock(*this);
+    state = WIFI_SELECTION;
+    epub.reset();
+  }
   // Past this point every path uses WiFi.
   wifiActivated = true;
 
@@ -401,6 +442,8 @@ void KOReaderSyncActivity::onResultRow(const fui::ActionEvent& event, void* user
     self->chooseResultOption();
   } else if (self->state == NO_REMOTE_PROGRESS) {
     self->startUpload();
+  } else if (self->state == SYNC_FAILED) {
+    self->connect();
   }
 }
 
@@ -412,7 +455,7 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
   // Side padding is 0 here (like the other FreeInkApp screens): the action list
   // supplies its own theme side padding, and the raw comparison text is indented
   // to line up with the list rows below (see labelIndent).
-  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
 
   if (state == SHOWING_RESULT) {
     // Chapter names (remote requires the lazily-loaded Epub; local was
@@ -512,19 +555,22 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     return;
   }
 
-  if (state == NO_REMOTE_PROGRESS) {
+  if (state == NO_REMOTE_PROGRESS || state == SYNC_FAILED) {
+    const bool retry = state == SYNC_FAILED;
     auto centered = screen.theme().bodyText;
     centered.align = fui::TextAlign::Center;
     auto centeredBold = centered;
     centeredBold.bold = true;
     const int16_t lineH = screen.target().lineHeight(centered.font);
-    screen.target().text(screen.takeTop(lineH, screen.theme().spaceSm), tr(STR_NO_REMOTE_MSG), centeredBold);
-    screen.target().text(screen.takeTop(lineH, screen.theme().spaceMd), tr(STR_UPLOAD_PROMPT), centered);
+    screen.target().text(screen.takeTop(lineH, screen.theme().spaceSm),
+                         retry ? tr(STR_SYNC_FAILED_MSG) : tr(STR_NO_REMOTE_MSG), centeredBold);
+    screen.target().text(screen.takeTop(lineH, screen.theme().spaceMd),
+                         retry ? statusMessage.c_str() : tr(STR_UPLOAD_PROMPT), centered);
 
     // Single themed action row anchored to the bottom, matching the lists used
     // everywhere else (inherits the theme's row radius + selection style).
     fui::ListItem action;
-    action.label = tr(STR_UPLOAD_LOCAL);
+    action.label = retry ? tr(STR_RETRY) : tr(STR_UPLOAD_LOCAL);
     action.actionValue = 0;
     fui::ListProps actionProps = makeListProps();
     actionProps.items = &action;
@@ -582,32 +628,25 @@ void KOReaderSyncActivity::render(RenderLock&&) {
     return;
   }
 
-  if (state == NO_REMOTE_PROGRESS) {
-    // Prompt text + upload button render through the FreeInkApp.
+  if (state == NO_REMOTE_PROGRESS || state == SYNC_FAILED) {
+    const bool retry = state == SYNC_FAILED;
+    // Prompt and action render through the FreeInkApp.
     renderUi();
 
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_UPLOAD), "", "");
+    const auto labels = mappedInput.mapLabels(tr(STR_BACK), retry ? tr(STR_RETRY) : tr(STR_UPLOAD), "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
   }
 
-  if (state == UPLOAD_COMPLETE || state == SYNC_COMPLETE) {
+  if (state == UPLOAD_COMPLETE || state == SYNC_COMPLETE || state == CANCELLED) {
     UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top,
-                              state == UPLOAD_COMPLETE ? tr(STR_UPLOAD_SUCCESS) : tr(STR_ALREADY_SYNCED), true,
-                              EpdFontFamily::BOLD);
+                              state == CANCELLED ? tr(STR_CANCELLED)
+                              : pluginEventsOnly ? tr(STR_PLUGINS)
+                                                 : tr(STR_SYNC_SUCCESS),
+                              true, EpdFontFamily::BOLD);
 
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_DONE), "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer();
-    return;
-  }
-
-  if (state == SYNC_FAILED) {
-    UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top, tr(STR_SYNC_FAILED_MSG), true, EpdFontFamily::BOLD);
-    UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top + 40, statusMessage.c_str());
-
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -615,7 +654,7 @@ void KOReaderSyncActivity::render(RenderLock&&) {
 }
 
 void KOReaderSyncActivity::loop() {
-  if (state == NO_CREDENTIALS || state == SYNC_FAILED || state == UPLOAD_COMPLETE || state == SYNC_COMPLETE) {
+  if (state == NO_CREDENTIALS || state == CANCELLED || state == UPLOAD_COMPLETE || state == SYNC_COMPLETE) {
     if (autoReturnAt != 0 && millis() >= autoReturnAt) {
       returnToReader();
       return;
@@ -648,23 +687,25 @@ void KOReaderSyncActivity::loop() {
     }
 
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-      returnToReader();
+      cancelSync();
     }
     return;
   }
 
-  if (state == NO_REMOTE_PROGRESS) {
-    // Touch goes through the FreeInkApp: render() registered the upload button.
+  if (state == NO_REMOTE_PROGRESS || state == SYNC_FAILED) {
+    const bool retry = state == SYNC_FAILED;
+    // Touch goes through the FreeInkApp: render() registered the action row.
     const auto route = routeTouch(mappedInput);
     if (route.routed && app.invalidated()) requestUpdate();
-    if (route) return;  // dispatched to onResultRow -> startUpload
+    if (route) return;  // dispatched to onResultRow
 
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      startUpload();
+      return retry ? connect() : startUpload();
     }
 
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-      returnToReader();
+      if (retry) return returnToReader();
+      cancelSync();
     }
     return;
   }

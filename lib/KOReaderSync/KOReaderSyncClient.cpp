@@ -2,12 +2,12 @@
 
 #include <ArduinoJson.h>
 #include <HalMemory.h>
+#include <KOReaderCredentialStore.h>
 #include <Logging.h>
 #include <SecureHttpClient.h>
 
 #include <string>
 
-#include "KOReaderCredentialStore.h"
 #include "KOReaderXPath.h"
 
 int KOReaderSyncClient::lastHttpCode = 0;
@@ -228,7 +228,7 @@ KOReaderSyncClient::Error KOReaderSyncClient::updateProgress(const KOReaderProgr
   // Build JSON body
   JsonDocument doc;
   doc["document"] = progress.document;
-  if (progress.metadata.has_value()) {
+  if (KOREADER_STORE.getSendMetadata() && progress.metadata.has_value()) {
     auto meta = doc["metadata"].to<JsonObject>();
     meta["filename"] = progress.metadata->filename;
     meta["title"] = progress.metadata->title;
@@ -272,8 +272,6 @@ KOReaderSyncClient::Error KOReaderSyncClient::updateProgress(const KOReaderProgr
 
   std::string body;
   serializeJson(doc, body);
-
-  LOG_DBG("KOSync", "Request body: %s", body.c_str());
 
   freeink::SecureHttpClient http;
   http.setInsecure();

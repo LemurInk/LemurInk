@@ -34,7 +34,8 @@ NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer
     : UiListActivity("NetworkModeSelection", renderer, mappedInput) {
   // Home shows OPDS in its Plugins slot while plugins are off and a server
   // exists, so the row is listed here only in the other cases.
-  const bool opdsOnHome = !SETTINGS.pluginsEnabled && OPDS_STORE.hasServers();
+  const bool opdsOnHome =
+      SETTINGS.uiTheme != CrossPointSettings::LYRA && !SETTINGS.pluginsEnabled && OPDS_STORE.hasServers();
   // Static for the screen's lifetime, so built once here rather than every
   // buildScreen() call.
   for (const ModeRow& row : MODE_ROWS) {

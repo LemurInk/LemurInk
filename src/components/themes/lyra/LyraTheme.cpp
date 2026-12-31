@@ -2,10 +2,12 @@
 
 #include <FreeInkUIGfxRenderer.h>
 #include <GfxRenderer.h>
+#include <HalClock.h>
 #include <HalGPIO.h>
 #include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <Utf8.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -14,6 +16,7 @@
 #include <vector>
 
 #include "RecentBooksStore.h"
+#include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
 #include "components/icons/blocks.h"
 #include "components/icons/book.h"
@@ -350,3 +353,102 @@ void LyraTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
     renderer.drawText(UI_12_FONT_ID, textX, textY, label, true);
   }
 }
+
+namespace Atelier {
+int headingFont(const GfxRenderer& r, const char* text) {
+  const auto& fonts = r.getFontMap();
+  const auto face = fonts.find(ATELIER_SERIF_FONT_ID);
+  if (face == fonts.end()) return UI_12_FONT_ID;
+  auto cursor = reinterpret_cast<const unsigned char*>(text);
+  while (const auto cp = utf8NextCodepoint(&cursor)) {
+    if (cp >= 0x80 && !face->second.hasCodepoint(cp)) return UI_12_FONT_ID;
+  }
+  return ATELIER_SERIF_FONT_ID;
+}
+
+Rect content(const GfxRenderer& r, bool hints) {
+  Rect a = UITheme::getInstance().getScreenSafeArea(r, hints, false);
+  const int pad = LyraMetrics::values.contentSidePadding;
+  return Rect{a.x + pad, a.y + STATUS, a.width - 2 * pad, a.height - STATUS};
+}
+
+void status(const GfxRenderer& r, const char* chapter, bool reading, bool hints) {
+  const auto a = content(r, hints);
+  const int y = a.y - STATUS + 5;
+  const auto sb = SETTINGS.statusBarSpec();
+  if (!reading || sb.showBattery) {
+    GUI.drawBatteryLeft(
+        r, Rect{a.x, y, LyraMetrics::values.batteryWidth, LyraMetrics::values.batteryHeight},
+        reading ? sb.showBatteryPercent : SETTINGS.hideBatteryPercentage != CrossPointSettings::HIDE_ALWAYS);
+  }
+  char time[16];
+  if ((reading ? sb.showsClock() : SETTINGS.clockShowInHeader) && halClock.isAvailable() &&
+      halClock.formatTime(time, sizeof(time), reading ? sb.clock12h : SETTINGS.clockFormat == 1)) {
+    UITheme::drawCenteredText(r, a, SMALL_FONT_ID, y, time);
+  }
+  if (chapter && *chapter) {
+    const auto text = r.truncatedText(SMALL_FONT_ID, chapter, a.width / 2 - 60);
+    r.drawText(SMALL_FONT_ID, a.x + a.width - r.getTextWidth(SMALL_FONT_ID, text.c_str()), y, text.c_str());
+  }
+  r.drawLine(a.x, a.y - 2, a.x + a.width - 1, a.y - 2);
+}
+
+void header(const GfxRenderer& r, const char* title, bool touch) {
+  status(r, nullptr, false, true);
+  const auto a = content(r, true);
+  if (touch) {
+    HeaderBackTapTarget::set(a.x - 10, a.y, 44, 48);
+    r.drawLine(a.x + 14, a.y + 12, a.x + 3, a.y + 24, 3, true);
+    r.drawLine(a.x + 3, a.y + 24, a.x + 14, a.y + 36, 3, true);
+  }
+  const int inset = touch ? 34 : 0;
+  const int font = headingFont(r, title);
+  r.drawText(font, a.x + inset, a.y, r.truncatedText(font, title, a.width - inset).c_str());
+}
+
+void waves(const GfxRenderer& r, Rect a) {
+  if (a.height < 12) return;
+  // Three overlapping curves, stippled directly into the current framebuffer.
+  for (int x = 0; x < a.width; ++x) {
+    const int t = x * 256 / a.width;
+    const int slope = t * t * (768 - 2 * t) / 65536;
+    const int crest = a.height * (255 - slope * 3 / 4) / 320;
+    for (int y = crest; y < a.height; ++y) {
+      const int depth = (y - crest) * 8 / a.height;
+      if (depth >= 3 ? ((x + y) % 2 == 0) : depth >= 1 ? (x % 2 == 0 && y % 2 == 0) : (x % 4 == 0 && y % 2 == 0))
+        r.drawPixel(a.x + x, a.y + y);
+    }
+  }
+}
+
+void action(const GfxRenderer& r, Rect a, UIIcon icon, const char* label, bool focused) {
+  if (focused) r.drawRoundedRect(a.x + 2, a.y + 2, a.width - 4, a.height - 4, 3, 10, true);
+  const int mid = a.x + a.width / 2;
+  if (const auto* bitmap = iconForName(icon)) r.drawIcon(bitmap, mid - ICON / 2, a.y + 10, ICON);
+  const auto text = r.truncatedText(UI_10_FONT_ID, label, a.width - 14, EpdFontFamily::BOLD);
+  r.drawText(UI_10_FONT_ID, mid - r.getTextWidth(UI_10_FONT_ID, text.c_str(), EpdFontFamily::BOLD) / 2, a.y + ICON + 14,
+             text.c_str(), true, EpdFontFamily::BOLD);
+}
+
+void progress(const GfxRenderer& r, Rect a, int percent) {
+  if (percent < 0 || a.width <= 0) return;
+  r.fillRectDither(a.x, a.y, a.width, a.height, Color::LightGray);
+  if (a.height > a.width)
+    r.fillRect(a.x, a.y, a.width, a.height * percent / 100);
+  else
+    r.fillRect(a.x, a.y, a.width * percent / 100, a.height);
+}
+
+void cover(const GfxRenderer& r, Rect a, const std::string& thumbnail) {
+  HalFile file;
+  if (!thumbnail.empty() && Storage.openFileForRead("COVER", thumbnail, file)) {
+    Bitmap bitmap(file);
+    if (bitmap.parseHeaders() == BmpReaderError::Ok && r.drawBitmap(bitmap, a.x, a.y, a.width, a.height)) return;
+  }
+  r.fillRectDither(a.x, a.y, a.width, a.height, Color::LightGray);
+  r.drawRect(a.x, a.y, a.width, a.height, true);
+  r.fillRect(a.x + 6, a.y, 2, a.height);
+  r.fillRect(a.x + (a.width - ICON) / 2 - 4, a.y + (a.height - ICON) / 2 - 4, ICON + 8, ICON + 8, false);
+  r.drawIcon(BookIcon, a.x + (a.width - ICON) / 2, a.y + (a.height - ICON) / 2, ICON);
+}
+}  // namespace Atelier

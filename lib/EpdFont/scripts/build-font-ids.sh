@@ -64,7 +64,12 @@ ruby -rdigest -e 'puts [
 ].map{|f| Digest::SHA256.hexdigest(File.read(f)).to_i(16) }.sum % (2 ** 32) - (2 ** 31)'
 ))"
 
+echo "#define ATELIER_SERIF_FONT_ID ($(
+ruby -rdigest -e 'puts Digest::SHA256.hexdigest(File.read("./atelier_serif.h")).to_i(16) % (2 ** 32) - (2 ** 31)'
+))"
+
 FONT_ID_NAMES=(
+  ATELIER_SERIF_FONT_ID
   NOTOSANS_12_FONT_ID
   NOTOSANS_14_FONT_ID
   NOTOSANS_16_FONT_ID

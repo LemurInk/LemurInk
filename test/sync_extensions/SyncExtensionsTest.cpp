@@ -5,6 +5,8 @@
 #include <KOReaderCredentialStore.h>
 #include <KOReaderDocumentId.h>
 #include <KOReaderSyncClient.h>
+#include <ProgressMapper.h>
+#include <SecureHttpClient.h>
 #include <TrustedTime.h>
 
 #include <cassert>
@@ -18,19 +20,8 @@
 #include "sync/SyncRequest.h"
 #include "util/BookmarkFile.h"
 #include "util/BookmarkUtil.h"
-
-// The KOSync progress client and document ids are replaced by fakes: the engine's sequencing is under test.
-std::vector<std::string> progressFetches;
-bool primaryProgressMissing = false;
-int KOReaderSyncClient::lastHttpCode = 0;
-KOReaderSyncClient::Error KOReaderSyncClient::getProgress(const std::string& documentHash, KOReaderProgress& out) {
-  progressFetches.push_back(documentHash);
-  const bool primary = documentHash == "filename-id";
-  if (primary && primaryProgressMissing) return NOT_FOUND;
-  out.progress = primary ? "/primary" : "/alternate";
-  return OK;
-}
-KOReaderSyncClient::Error KOReaderSyncClient::updateProgress(const KOReaderProgress&) { return OK; }
+using fake::primaryProgressMissing;
+using fake::progressFetches;
 std::string KOReaderDocumentId::calculate(const std::string&) { return "binary-id"; }
 std::string KOReaderDocumentId::calculateFromFilename(const std::string&) { return "filename-id"; }
 
@@ -377,6 +368,50 @@ void sessionsUploadOnce() {
   assert(trustedBatch["items"][0]["started_at"] == 1700500000 && chipBatch["items"][0]["started_at"] == 1700600000);
 }
 
+void progressTransport() {
+  fake::reset();
+  fake::add("/book.epub.meta.json", R"({"service":"private"})");
+  syncCredentials.enabled = false;
+  syncCredentials.serverType = KOReaderServerType::KOSYNC;
+  CrossPointPosition pos{0, 1, 4};
+  Epub epub(book, "");
+  for (const bool share : {false, true}) {
+    syncCredentials.share = share;
+    auto upload = syncEngine::localProgress("filename-id", book, &epub, pos, {"/here", 0.5f});
+    assert(bool(upload.metadata) == share);
+    if (!share) upload.metadata.emplace().filename = "private";
+    fake::sent.clear();
+    assert(syncEngine::push(upload) == KOReaderSyncClient::OK);
+    syncEngine::noteSleepBook(book, pos);
+    assert(syncEngine::prepareSleepSync());
+    syncEngine::syncOnSleep();
+    assert(fake::sent.size() == 2);
+    for (const auto& body : fake::sent) {
+      JsonDocument doc;
+      assert(!deserializeJson(doc, body));
+      assert(doc["progress"] == "/here" && doc["percentage"] == 0.5f && doc["document"] == "filename-id");
+      assert(!doc["device"].isNull() && !doc["device_id"].isNull());
+      if (share) {
+        assert(doc["metadata"]["filename"] == "book.epub" && doc["metadata"]["service"] == "private");
+        assert(doc["metadata"]["title"] == "Title" && doc["metadata"]["authors"] == "Author");
+      } else {
+        assert(doc["metadata"].isNull() && body.find("private") == std::string::npos);
+      }
+    }
+  }
+  assert(syncEngine::lastSuccess(book) == fake::now);
+  assert(!syncEngine::lastSuccess("/another.epub"));
+  syncCredentials.username = "someone-else";
+  assert(!syncEngine::lastSuccess(book));
+  syncCredentials.username = "reader";
+  auto previous = fake::now;
+  fake::now = 0;
+  syncEngine::confirm("/another.epub");
+  assert(!syncEngine::lastSuccess(book));
+  fake::now = previous + 10;
+  assert(syncEngine::lastSuccess(book) == previous);
+}
+
 void summaryIsCutOnCharacterBoundary() {
   // 71 ASCII bytes and a two-byte character: a cut at 72 bytes would split it.
   assert(BookmarkUtil::sanitizeBookmarkSummary(std::string(71, 'a') + "\xC3\xA9").size() == 71);
@@ -391,5 +426,6 @@ int main() {
   engineGatesEveryUpload();
   sessionsUploadOnce();
   summaryIsCutOnCharacterBoundary();
+  progressTransport();
   puts("Sync extension tests passed");
 }

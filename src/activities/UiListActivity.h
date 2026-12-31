@@ -69,6 +69,7 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Back/Confirm handling; override wholesale for press/release or hold
   // variants. Return true when a button consumed the pass.
   virtual bool handleButtons();
+  virtual void handleListInput();
   virtual void onBackButton() { finish(); }
   // Header band, drawn before the app renders. Default paints GUI.drawHeader
   // with headerTitle(); override either for custom chrome.

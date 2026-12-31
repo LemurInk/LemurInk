@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "components/themes/BaseTheme.h"
@@ -35,6 +36,7 @@ struct PreviewLayout {
 
   std::vector<std::unique_ptr<TextBlock>> lines;
   PreviewKey key;
+  std::string sample;  // Fixed for this panel's lifetime, discarded with the cached lines.
 };
 
 // Draws the sample-text pane via the reader engine, reusing layout across redraws.

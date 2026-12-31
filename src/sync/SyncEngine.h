@@ -16,6 +16,9 @@ struct SavedProgressPosition;
 // CrossPoint Sync extensions also get clippings (when enabled), bookmarks, and
 // reading sessions.
 namespace syncEngine {
+// One local receipt for the most recently confirmed account and book.
+void confirm(const std::string& path);
+int64_t lastSuccess(const std::string& path);
 
 // The document id for the configured match method; empty when the book cannot be read.
 std::string documentId(const std::string& bookPath);

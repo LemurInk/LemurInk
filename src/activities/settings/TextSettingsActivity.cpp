@@ -19,14 +19,18 @@
 #include "SettingsList.h"
 #include "TextSettingsPreview.h"
 #include "components/UITheme.h"
+#include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
 
 namespace {
 // Tab labels for Font | Size | Layout | Style.
-constexpr StrId TAB_NAME_IDS[] = {StrId::STR_FONT, StrId::STR_SIZE, StrId::STR_LAYOUT, StrId::STR_STYLE};
+constexpr StrId TAB_NAME_IDS[] = {StrId::STR_FONT, StrId::STR_SIZE, StrId::STR_LAYOUT, StrId::STR_STYLE,
+                                  StrId::STR_TEXT_OVERVIEW};
 
+constexpr StrId OVERVIEW_IDS[] = {StrId::STR_FONT, StrId::STR_SIZE, StrId::STR_LINE_SPACING, StrId::STR_SCREEN_MARGIN,
+                                  StrId::STR_IMAGES};
 constexpr StrId LAYOUT_ROW_NAME_IDS[] = {
     StrId::STR_LINE_SPACING,          StrId::STR_WORD_SPACING,   StrId::STR_CHARACTER_SPACING, StrId::STR_EXTRA_SPACING,
     StrId::STR_PARAGRAPH_INDENTATION, StrId::STR_PARA_ALIGNMENT, StrId::STR_SCREEN_MARGIN};
@@ -70,8 +74,12 @@ static_assert(std::size(WORD_SPACING_IDS) == (WORD_SPACING_MAX - WORD_SPACING_MI
 }  // namespace
 
 TextSettingsActivity::TextSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                           const SdCardFontRegistry* registry, Tab initialTab)
-    : UiTabListActivity("TextSettings", renderer, mappedInput), registry_(registry), tab_(initialTab) {}
+                                           const SdCardFontRegistry* registry, std::string sample)
+    : UiTabListActivity("TextSettings", renderer, mappedInput),
+      registry_(registry),
+      tab_(SETTINGS.uiTheme == CrossPointSettings::LYRA ? Tab::Overview : Tab::Family) {
+  previewLayout_.sample = std::move(sample);
+}
 
 const char* TextSettingsActivity::tabLabel(const int index) const { return I18N.get(TAB_NAME_IDS[index]); }
 
@@ -120,6 +128,9 @@ void TextSettingsActivity::rebuildRowItems() {
   for (int i = 0; i < count; i++) {
     fui::ListItem item;
     switch (tab_) {
+      case Tab::Overview:
+        item.label = I18N.get(OVERVIEW_IDS[i]);
+        break;
       case Tab::Family:
         item.label = fonts_[i].name.c_str();
         break;
@@ -227,6 +238,28 @@ void TextSettingsActivity::buildScreen(UiScreen& screen) {
   const int count = listCount();
   for (int i = 0; i < count; i++) {
     switch (tab_) {
+      case Tab::Overview:
+        switch (OVERVIEW_IDS[i]) {
+          case StrId::STR_FONT:
+            rowValues_[i] = fonts_[currentFamilyIndex_].name;
+            break;
+          case StrId::STR_SIZE:
+            rowValues_[i] = sizes_[currentSizeIndex_].name;
+            break;
+          case StrId::STR_LINE_SPACING:
+            rowValues_[i] = layoutValueText(static_cast<int>(LayoutRow::LineSpacing));
+            break;
+          case StrId::STR_SCREEN_MARGIN:
+            rowValues_[i] = layoutValueText(static_cast<int>(LayoutRow::ScreenMargin));
+            break;
+          case StrId::STR_IMAGES:
+            rowValues_[i] = I18N.get(
+                IMAGE_MODE_IDS[SETTINGS.imageRendering < std::size(IMAGE_MODE_IDS) ? SETTINGS.imageRendering : 0]);
+            break;
+          default:
+            break;
+        }
+        break;
       case Tab::Family:
         rowValues_[i] = (i == currentFamilyIndex_) ? tr(STR_SELECTED) : "";
         break;
@@ -265,14 +298,22 @@ void TextSettingsActivity::buildScreen(UiScreen& screen) {
   // maxLines=2 also marks the style explicitly set (see SettingsActivity).
   props.labelText = screen.theme().smallText;
   props.labelText.maxLines = 2;
+  const auto box = screen.contentRect();
+  if (tab_ == Tab::Overview) {
+    props.rowHeight = std::clamp<int>(box.height / 5, 68, 96);
+    props.rowGap = 0;
+    props.rowInset = 12;
+  }
   syncTabListViewport(screen, props);
+  if (tab_ == Tab::Overview) props.partialTrailingRow = false;
   screen.list(props);
+  if (tab_ == Tab::Overview) drawScales(Rect{box.x, box.y, box.width, box.height}, props.rowHeight);
 }
 
 const char* TextSettingsActivity::confirmLabelText() const {
   if (ringPos() == 0) {
     // Confirm on the tab bar advances to the next tab.
-    return I18N.get(TAB_NAME_IDS[(static_cast<int>(tab_) + 1) % static_cast<int>(Tab::Count)]);
+    return tabLabel((activeTab() + 1) % tabCount());
   }
   switch (tab_) {
     case Tab::Layout:
@@ -288,7 +329,11 @@ const char* TextSettingsActivity::confirmLabelText() const {
 }
 
 void TextSettingsActivity::drawChrome() {
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_TEXT_SETTINGS));
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
+    Atelier::header(renderer, tr(STR_TEXT_SETTINGS), mappedInput.hasTouch());
+  } else {
+    GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_TEXT_SETTINGS));
+  }
 
   const char* familyName = (currentFamilyIndex_ >= 0 && currentFamilyIndex_ < static_cast<int>(fonts_.size()))
                                ? fonts_[currentFamilyIndex_].name.c_str()
@@ -354,6 +399,50 @@ void TextSettingsActivity::applyFamily(int listIndex) {
 
 void TextSettingsActivity::activateRow(int row) {
   switch (tab_) {
+    case Tab::Overview: {
+      switch (OVERVIEW_IDS[row]) {
+        case StrId::STR_FONT:
+        case StrId::STR_SIZE: {
+          const bool family = row == 0;
+          std::vector<std::string> options;
+          options.reserve(family ? fonts_.size() : sizes_.size());
+          if (family) {
+            for (const auto& font : fonts_) options.push_back(font.name);
+          } else {
+            for (const auto& size : sizes_) options.push_back(size.name);
+          }
+          optionPopup_.show(OVERVIEW_IDS[row], std::move(options), family ? currentFamilyIndex_ : currentSizeIndex_,
+                            [this, family](int index) {
+                              if (index < 0 || index == (family ? currentFamilyIndex_ : currentSizeIndex_)) return;
+                              if (family)
+                                applyFamily(index);
+                              else
+                                applySize(index);
+                              SETTINGS.saveToFile();
+                            });
+          requestUpdate();
+          break;
+        }
+        case StrId::STR_LINE_SPACING:
+          confirmLayoutRow(static_cast<int>(LayoutRow::LineSpacing));
+          break;
+        case StrId::STR_SCREEN_MARGIN:
+          confirmLayoutRow(static_cast<int>(LayoutRow::ScreenMargin));
+          break;
+        case StrId::STR_IMAGES:
+          optionPopup_.show(StrId::STR_IMAGES, IMAGE_MODE_IDS, std::size(IMAGE_MODE_IDS), SETTINGS.imageRendering,
+                            [](int index) {
+                              if (index < 0) return;
+                              SETTINGS.imageRendering = static_cast<uint8_t>(index);
+                              SETTINGS.saveToFile();
+                            });
+          requestUpdate();
+          break;
+        default:
+          break;
+      }
+      break;
+    }
     case Tab::Family:
       if (row != currentFamilyIndex_ || (fonts_[row].isBuiltin && SETTINGS.sdFontFamilyName[0] != '\0')) {
         applyFamily(row);
@@ -454,7 +543,7 @@ void TextSettingsActivity::confirmLayoutRow(int row) {
       options.reserve((MARGIN_MAX - MARGIN_MIN) / MARGIN_STEP + 1);
       for (int m = MARGIN_MIN; m <= MARGIN_MAX; m += MARGIN_STEP) options.push_back(std::to_string(m));
       const int cur = (std::clamp<int>(SETTINGS.screenMargin, MARGIN_MIN, MARGIN_MAX) - MARGIN_MIN) / MARGIN_STEP;
-      optionPopup_.show(StrId::STR_SCREEN_MARGIN, options, cur, [](int idx) {
+      optionPopup_.show(StrId::STR_SCREEN_MARGIN, std::move(options), cur, [](int idx) {
         SETTINGS.screenMargin = static_cast<uint8_t>(MARGIN_MIN + idx * MARGIN_STEP);
         SETTINGS.saveToFile();
       });
@@ -549,9 +638,13 @@ bool TextSettingsActivity::styleRowChecked(int row) const {
   }
 }
 
+int TextSettingsActivity::tabCount() const {
+  return static_cast<int>(SETTINGS.uiTheme == CrossPointSettings::LYRA ? Tab::Count : Tab::Overview);
+}
+
 void TextSettingsActivity::switchTab(const int direction) {
   const bool onTabBar = ringPos() == 0;
-  constexpr int count = static_cast<int>(Tab::Count);
+  const int count = tabCount();
   tab_ = static_cast<Tab>((static_cast<int>(tab_) + direction + count) % count);
   rebuildRowItems();
   auto& n = activeNav();
@@ -562,6 +655,8 @@ void TextSettingsActivity::switchTab(const int direction) {
 
 int TextSettingsActivity::listCount() const {
   switch (tab_) {
+    case Tab::Overview:
+      return std::size(OVERVIEW_IDS);
     case Tab::Family:
       return static_cast<int>(fonts_.size());
     case Tab::Size:
@@ -573,5 +668,23 @@ int TextSettingsActivity::listCount() const {
 
     default:
       return 0;
+  }
+}
+
+void TextSettingsActivity::drawScales(const Rect& box, const int height) {
+  const auto& n = activeNav();
+  renderer.drawRoundedRect(box.x + 2, box.y, box.width - 4, height * n.drawnRows, 2, 16, true);
+  for (int i = 0; i < n.drawnRows; ++i) {
+    const int row = n.top + i;
+    if (row < 1 || row > 3) continue;
+    const int level = row == 1   ? currentSizeIndex_
+                      : row == 2 ? SETTINGS.lineSpacing
+                                 : SETTINGS.screenMargin - MARGIN_MIN;
+    const int last = row == 1   ? int(sizes_.size()) - 1
+                     : row == 2 ? int(std::size(LINE_SPACING_IDS)) - 1
+                                : MARGIN_MAX - MARGIN_MIN;
+    const int x = box.x + 36, width = box.width - 72, y = box.y + (i + 1) * height - 9;
+    renderer.fillRect(x, y, width, 2, true);
+    renderer.fillRect(x + (width - 10) * level / std::max(last, 1), y - 3, 10, 8, true);
   }
 }

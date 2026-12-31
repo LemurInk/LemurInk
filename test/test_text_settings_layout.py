@@ -16,6 +16,10 @@ theme = (ROOT / "src/components/UITheme.cpp").read_text()
 tokens = (ROOT / "src/components/UIThemeTokens.h").read_text()
 
 
+assert "Tab::Overview" in activity
+assert "previewLayout_.sample" in activity
+assert "layout.sample" in preview
+
 def method(source, signature):
     return signature + source.split(signature, 1)[1].split("\n}", 1)[0] + "\n}\n"
 
@@ -107,6 +111,8 @@ struct UITheme {
   void drawHeader(GfxRenderer& renderer, Rect rect, const char*) { renderer.header = rect; }
 };
 #define GUI UITheme::getInstance()
+struct CrossPointSettings { enum { LYRA }; int uiTheme=1; } SETTINGS;
+namespace Atelier { void header(GfxRenderer&,const char*,bool) { assert(false); } }
 #define tr(id) id
 constexpr const char* STR_TEXT_SETTINGS = "Text Settings";
 constexpr const char* STR_PREVIEW = """ + english.split("STR_PREVIEW: ", 1)[1].splitlines()[0] + r""";
@@ -119,9 +125,9 @@ namespace textsettings {
 struct UiTabListActivity {
   struct { bool touch = false; bool hasTouch() const { return touch; } } mappedInput;
   int tabPillMaxPad = 0, selected = 0;
-  int tabCount() const { return 4; }
+  int tabCount() const { return 5; }
   const char* tabLabel(int index) const {
-    static const char* labels[] = {"Font", "Size", "Layout", "Style"};
+    static const char* labels[] = {"Font", "Size", "Layout", "Style", "Aa"};
     return labels[index];
   }
   virtual int activeTab() const = 0;
@@ -130,7 +136,8 @@ struct UiTabListActivity {
   void buildTabBar(UiScreen&);
 };
 struct TextSettingsActivity : UiTabListActivity {
-  enum class Tab { Family, Size, Layout, Style };
+  enum class Tab { Family, Size, Layout, Style, Overview };
+  void drawScales(Rect r, int h) { assert(h*nav.drawnRows <= r.height); }
   Tab tab_ = Tab::Layout;
   int activeTab() const override { return static_cast<int>(tab_); }
   GfxRenderer renderer;
@@ -265,7 +272,7 @@ void checkLayout(const BoardConfig::BoardProfile& profile, GfxRenderer::Orientat
     assert(content.bottom() == safe.y + safe.height);
     assert(content.y >= preview.y + preview.height);
     assert(content.height > 0);
-    assert(interactions.count() == 4);
+    assert(interactions.count() == 5);
     for (size_t i = 0; i < interactions.count(); ++i) {
       const auto tab = interactions.data()[i].rect;
       assert(tab.x >= safe.x && tab.right() <= safe.x + safe.width);
@@ -375,10 +382,10 @@ void checkSharedPartialRows() {
   theme.listMinRowHeight = 40;
   TextSettingsActivity activity;
   activity.rowItems_.assign(10, fui::ListItem{});
-  for (auto& row : activity.rowItems_) { row.label = "Paragraph Indentation"; row.value = "2"; }
+  for (auto& row : activity.rowItems_) { row.label = "Wcięcie pierwszego wiersza akapitu"; row.value = "2"; }
   // Text Settings uses the shared next-row preview policy, including pixel clipping.
   for (int remainder : {4, 14, 18, 20, 24, 36}) {
-    for (int selected : {1, 4}) {
+    for (int selected : {1, 4, 10}) {
       interactions.clear();
       target.textRects.clear();
       target.clippedText = false;
@@ -387,7 +394,7 @@ void checkSharedPartialRows() {
       screen.setContentMarginFromScreen(fui::Insets{100, 0, static_cast<int16_t>(260 - remainder), 0});
       const auto content = screen.contentRect();
       activity.buildRows(screen);
-      const bool preview = remainder >= 18;
+      const bool preview = selected < 10 && remainder >= 18;
       assert(target.clippedText == preview);
       assert(activity.nav.drawnRows == 3);
       assert(target.textRects.size() == (preview ? 8 : 6));
@@ -413,7 +420,7 @@ int main() {
     for (auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
                              GfxRenderer::LandscapeClockwise, GfxRenderer::LandscapeCounterClockwise})
       for (const auto& metrics : {LyraMetrics::values, RoundedRaffMetrics::values})
-        for (Tab tab : {Tab::Family, Tab::Size, Tab::Layout, Tab::Style})
+        for (Tab tab : {Tab::Family, Tab::Size, Tab::Layout, Tab::Style, Tab::Overview})
           checkLayout(profile, orientation, metrics, tab);
   checkSharedPartialRows();
 }

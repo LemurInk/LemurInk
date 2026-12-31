@@ -3,6 +3,8 @@
 #include <KOReaderCredentialStore.h>
 #include <KOReaderDocumentId.h>
 #include <Logging.h>
+#include <PersistableStore.h>
+#include <TrustedTime.h>
 
 #include <utility>
 
@@ -12,6 +14,7 @@
 #include "clippings/ClippingSync.h"
 
 namespace {
+constexpr char RECEIPT[] = "/.crosspoint/sync-receipt.json";
 std::string documentIdFor(const std::string& bookPath, const DocumentMatchMethod method) {
   return method == DocumentMatchMethod::FILENAME ? KOReaderDocumentId::calculateFromFilename(bookPath)
                                                  : KOReaderDocumentId::calculate(bookPath);
@@ -83,4 +86,25 @@ syncEngine::Pull syncEngine::pull(const std::string& bookPath, const bool smartS
 
 KOReaderSyncClient::Error syncEngine::push(const KOReaderProgress& progress) {
   return KOReaderSyncClient::updateProgress(progress);
+}
+
+void syncEngine::confirm(const std::string& path) {
+  const auto now = trustedtime::trustedNow();
+  if (now <= 0 || path.empty() || !KOREADER_STORE.hasCredentials()) return;
+  JsonDocument doc;
+  doc["account"] = SyncRequest::account();
+  doc["path"] = path;
+  doc["time"] = now;
+  if (!PersistableStoreBase::writeDocToFile(RECEIPT, doc)) LOG_ERR("SYNC", "Could not save confirmation");
+}
+
+int64_t syncEngine::lastSuccess(const std::string& path) {
+  const auto now = trustedtime::trustedNow();
+  if (now <= 0 || path.empty() || !KOREADER_STORE.hasCredentials()) return 0;
+  JsonDocument doc;
+  if (!PersistableStoreBase::readDocFromFile(RECEIPT, doc) || path != (doc["path"] | "") ||
+      SyncRequest::account() != (doc["account"] | ""))
+    return 0;
+  const auto time = doc["time"].as<int64_t>();
+  return time > 0 && time <= now ? time : 0;
 }

@@ -92,6 +92,27 @@ int main() {
     assert(SETTINGS.frontButtonLeft == (side == Button::Up ? 2 : 3));
     assert(SETTINGS.frontButtonRight == (side == Button::Up ? 3 : 2));
   }
+  // Back and Confirm start swapped in Controls. Keep the parent suspended
+  // until the held front key and the side key deciding the result are up.
+  for (const auto key : {Button::Back, Button::Confirm}) {
+    for (const auto side : {Button::Up, Button::Down}) {
+      SETTINGS = Settings{};
+      ButtonRemapActivity wizard;
+      wizard.mappedInput.held[int(key)] = true;
+      wizard.mappedInput.pressed[int(side)] = true;
+      wizard.loop();
+      wizard.mappedInput.pressed[int(side)] = false;
+      wizard.mappedInput.released[int(side)] = true;
+      wizard.loop();
+      assert(!wizard.finishes && !SETTINGS.saves);
+      wizard.mappedInput.held[int(key)] = false;
+      wizard.mappedInput.released[int(key)] = true;
+      wizard.loop();
+      assert(wizard.finishes == 1);
+      if (side == Button::Up) expectMapping(0,1,2,3);
+      else expectMapping(1,0,3,2);
+    }
+  }
   // The final raw assignment may currently have any logical role.
   for (int logical = 0; logical < 4; ++logical) {
     SETTINGS = Settings{};

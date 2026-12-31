@@ -171,6 +171,10 @@ void UiListActivity::loop() {
 #if FREEINK_CAP_TOUCH
   if (handleSwipeDeleteInput()) return;
 #endif
+  handleListInput();
+}
+
+void UiListActivity::handleListInput() {
   if (handleButtons()) return;
   if (routeListTouch()) return;
 

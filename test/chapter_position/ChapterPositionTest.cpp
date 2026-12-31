@@ -40,3 +40,17 @@ TEST(ChapterPositionTest, EvaluatesAtCompileTime) {
   static_assert(ChapterPosition{10, 48}.hasTotal());
   static_assert(!ChapterPosition{10, 0}.hasTotal());
 }
+
+#include "src/util/BookProgress.h"
+
+TEST(ChapterPositionTest, PageEndMatchesSavedPosition) {
+  const auto live = BookProgress::atPageEnd(0.999f, 4, 5);
+  const auto cached = BookProgress::atPageEnd((90 + (4 + 1) / 5.0f * 9.9f) / 100, 4, 5);
+  EXPECT_EQ(live.percent, 99);
+  EXPECT_EQ(live.percent, cached.percent);
+  EXPECT_EQ(live.page, 5);
+  EXPECT_EQ(live.total, cached.total);
+  EXPECT_EQ(BookProgress::atPageEnd(1, 0, 0, true).percent, 100);
+  EXPECT_EQ(BookProgress::atPageEnd(0, 0, 0).percent, -1);
+  EXPECT_EQ(BookProgress::atPageEnd(.125f, 0, 8).percent, 13);
+}

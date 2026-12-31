@@ -203,6 +203,11 @@ class HalStorage {
     return storage;
   }
 
+  bool readFileToString(const char*, const std::string& path, size_t limit, std::string& out) {
+    if (!exists(path.c_str()) || fake::files[path]->bytes.size() > limit) return false;
+    out.assign(fake::files[path]->bytes.begin(), fake::files[path]->bytes.end());
+    return true;
+  }
   bool exists(const char* path) const { return fake::files.count(path) != 0; }
   bool mkdir(const char* path) {
     if (!exists(path)) fake::add(path, "");

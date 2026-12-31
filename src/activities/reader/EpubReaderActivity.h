@@ -225,6 +225,7 @@ class EpubReaderActivity final : public ReaderActivity {
   int bookPercentFor(const ChapterPosition& position) const;
   void openReaderMenu();
   // reopenMenu: return to the reader menu on exit, else repaint the page.
+  std::string readingSample();
   void openTextSettings(bool reopenMenu);
   void openBookmarks(bool reopenMenuOnCancel);
 #if FREEINK_CAP_TOUCH
@@ -273,7 +274,10 @@ class EpubReaderActivity final : public ReaderActivity {
   int clippingAtPoint(const Page& page, int x, int y) const;
   void openClippings();
   void applyProgressChange(const ProgressChangeResult& progress);
+  bool openingHeading = false;
+  bool syncAfterOpen = false;
   bool launchKOReaderSync();
+  bool startTransfer();
   unsigned long confirmLongPressThreshold() const;
   void toggleAutoPageTurn(uint8_t selectedPageTurnOption);
   void loadCachedBookmarks();
@@ -322,8 +326,9 @@ class EpubReaderActivity final : public ReaderActivity {
 
  public:
   explicit EpubReaderActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string bookPath,
-                              bool allowFastInitialRefresh)
-      : ReaderActivity("EpubReader", renderer, mappedInput, std::move(bookPath), allowFastInitialRefresh) {}
+                              bool allowFastInitialRefresh, bool syncAfterOpen = false)
+      : ReaderActivity("EpubReader", renderer, mappedInput, std::move(bookPath), allowFastInitialRefresh),
+        syncAfterOpen(syncAfterOpen) {}
   ~EpubReaderActivity() override;
 
   void loop() override;

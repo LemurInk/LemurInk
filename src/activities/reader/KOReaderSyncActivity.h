@@ -43,6 +43,7 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
     SYNC_COMPLETE,
     NO_REMOTE_PROGRESS,
     SYNC_FAILED,
+    CANCELLED,
     NO_CREDENTIALS
   };
 
@@ -82,6 +83,8 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
 
   void onWifiSelectionComplete(bool success);
   void performSync();
+  void connect();
+  void cancelSync();
   void performUpload();
   bool smartSyncEnabled() const;
   void markAutoReturn();

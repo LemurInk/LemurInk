@@ -29,6 +29,7 @@ harness = r"""
 #define LOG_DBG(...) ((void)0)
 struct HalFile {
   std::string data;
+  size_t size() const { return data.size(); }
   int read(void* out, size_t size) {
     const size_t count = std::min(size, data.size());
     std::memcpy(out, data.data(), count);
@@ -65,6 +66,8 @@ bool saveProgress(const Epub&, int spine, int page, int pages, std::optional<uin
 struct Section {
   int currentPage = 0;
   int pageCount = 10;
+  bool isBuilding() const { return false; }
+  std::optional<int> getPageForVisibleTextOffset(uint32_t offset) const { return offset/100; }
   int estimatedTotalPages() const { return pageCount; }
   std::optional<uint32_t> getVisibleTextOffsetForPage(uint16_t) const { return std::nullopt; }
 };
@@ -81,12 +84,15 @@ struct EpubReaderActivity {
   int lastSavedSpineIndex = -1;
   int lastSavedPage = -1;
   int lastSavedPageCount = -1;
+  bool pendingSyncSaveError = false;
   bool lastSavedAtEnd = false;
   bool onLastPageOfBook() const { return currentSpineIndex == 4 && section->currentPage == 9; }
   bool saveProgress(int spineIndex, int currentPage, int pageCount);
   void load() {
 """ + load + r"""
   }
+  bool applyDeferredReposition();
+  void clearDeferredReposition();
   void paint() {
     if (!section) {
       section = std::make_unique<Section>();
@@ -101,7 +107,7 @@ struct EpubReaderActivity {
     paint();
   }
 };
-""" + save + r"""
+""" + between("bool EpubReaderActivity::applyDeferredReposition()", "bool EpubReaderActivity::saveProgress(") + save + r"""
 // The card recovers between loading the book and painting its first page.
 EpubReaderActivity open(int textSpine, bool loadFails = false) {
   EpubReaderActivity reader;
@@ -163,6 +169,7 @@ void check(const int textSpine) {
   reader = open(textSpine, true);
   Storage.cardFails = true;
   reader.show(textSpine, 1);
+  assert(reader.pendingSyncSaveError);
   Storage.cardFails = false;
   assert(reader.saveProgress(textSpine, 0, 10));
   assert(Storage.file == deep);
@@ -172,6 +179,15 @@ void check(const int textSpine) {
   assert(reader.saveProgress(textSpine, 0, 10));
   assert(Storage.file == saved(textSpine, 0, 10));
 
+  for (size_t size : {5, 7, 11}) {
+    Storage.file = deep;
+    Storage.file->resize(size);
+    const auto original = Storage.file;
+    assert(at(open(textSpine), textSpine, 0) && Storage.file == original);
+  }
+  Storage.file = saved(7, 3, 10);
+  assert(at(open(textSpine), textSpine, 0) && Storage.file == saved(7, 3, 10));
+
   // A file of the wrong size is kept on open and replaced after a move.
   Storage.file = "x";
   reader = open(textSpine);
@@ -180,6 +196,9 @@ void check(const int textSpine) {
   assert(Storage.file == saved(textSpine, 2, 10));
 }
 int main() {
+  Storage.file = saved(3, 2, 20) + std::string("\x90\x01\0\0", 4);
+  auto reader = open(0);
+  assert(reader.applyDeferredReposition() && at(reader, 3, 4));
   check(0);
   check(2);
 }
@@ -192,3 +211,38 @@ with tempfile.TemporaryDirectory(prefix="epub-saved-page-") as directory:
                     str(path / "test.cpp"), "-o", str(path / "test")], check=True)
     subprocess.run([str(path / "test")], check=True)
 print("EPUB saved page tests passed")
+
+atomic = r"""
+#include <cassert>
+#include "ProgressFile.h"
+int main() {
+  const std::string base="/cache", path=base+"/progress.bin";
+  const uint8_t bytes[]={1,0,2,0,3,0};
+  for(int failure=0;failure<5;failure++){
+    fake::reset();
+    fake::add(path,"oldpos");
+    if (failure==0) fake::shortWrite=3;
+    if (failure==1) fake::failRename=1;
+    if (failure==2) fake::failRename=0;
+    if (failure==3) fake::failRead=0;
+    if (failure==4) fake::failClosePath=path+".tmp";
+    assert(!ProgressFile::writeAtomic(base,bytes,6));
+    HalFile file;
+    assert(Storage.openFileForRead("test",path,file));
+    char read[6];
+    assert(file.read(read,6)==6 && std::string(read,6)=="oldpos");
+  }
+  fake::reset();
+  fake::add(path+".bak","oldpos");
+  assert(ProgressFile::recover(base));
+  assert(Storage.exists(path.c_str()));
+  assert(ProgressFile::writeAtomic(base,bytes,6));
+}
+"""
+with tempfile.TemporaryDirectory() as work:
+    src=Path(work)/"atomic.cpp"
+    src.write_text(atomic)
+    subprocess.run(["c++","-std=c++20","-Itest/library_builder/stubs","-Isrc/activities/reader",str(src),
+                    "-o",work+"/atomic"],check=True,cwd=ROOT)
+    subprocess.run([work+"/atomic"],check=True)
+print("Progress replacement tests passed")

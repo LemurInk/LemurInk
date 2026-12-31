@@ -266,6 +266,7 @@ struct Input {
   Labels mapLabels(int a,int b,int c,int d) const { return {a,b,c,d}; }
 };
 using GfxRenderer = Renderer;
+int readingHeader() { return 0; }  // Fixture uses the plain reading viewport.
 using TextBlock = Block;
 struct BoardConfig { static bool isEegoA4() { return false; } };
 unsigned long millis() { return 0; }

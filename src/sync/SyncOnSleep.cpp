@@ -123,5 +123,6 @@ void syncEngine::syncOnSleep() {
   }
   progress.document = remote.documentHash;
   const KOReaderSyncClient::Error result = push(progress);
+  if (result == KOReaderSyncClient::OK) confirm(book.path);
   LOG_INF("SYNC", "Sync on sleep: progress upload result=%d", result);
 }
