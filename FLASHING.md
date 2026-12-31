@@ -12,4 +12,8 @@ The selected profiles use 16 MiB flash and [partitions.csv](partitions.csv). Pac
 
 Both paths reject unexpected chips, security flags, flash encryption indicators, unknown layouts and unverified images. No eFuse changes, full erase, bootloader write or automatic fallback. App0 is active and an interruption can prevent boot. A blank, untagged, differently partitioned or protected reader must stop here. Follow [recovery](RECOVERY.md) and the [Espressif flash documentation](https://docs.espressif.com/projects/esptool/en/latest/esp32s3/esptool/basic-commands.html).
 
-The browser requires a secure context, Web Serial, an approved profile and a validated release. Confirm your external backup before connection. Review the selected image and explicitly confirm the write. Progress comes from the actual writer and final verification uses readback. The command-line fallback above is restricted to the A4 development workflow.
+The browser requires a secure context and Web Serial. The public site accepts only approved profiles and validated releases, including when you select a local file.
+
+For an experimental update on a frontlit EEGOREAD A4, run `./build_a4.sh` and then `make website`. Open **Installation** on the local server. Choose **Local BIN file** and select `build/PocketInk-A4.bin`. Leave `build/PocketInk-A4.json` in place so the server can load the expected digest and layout. Reload the page after each build and compare the SHA-256 with the script output.
+
+Confirm your verified external backup before connecting. Only after explicit bench approval, review the selected image and confirm the write. Keep the page open and the cable connected until readback succeeds. Restart manually and check About. The command-line fallback above is restricted to the A4 development workflow.
