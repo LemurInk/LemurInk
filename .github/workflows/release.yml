@@ -16,6 +16,10 @@ jobs:
           submodules: recursive
       - uses: ./.github/actions/toolchain
       - run: |
+          if python -c 'from firmware import DEVICES, approved; exit(not any(approved(d) and d["env"] == "default" for d in DEVICES.values()))'; then
+            pio pkg install -e gh_release
+            python -m pip --python ~/.platformio/penv/bin/python install pioarduino==6.1.19
+          fi
           python scripts/firmware.py release "$GITHUB_REF_NAME"
           cp CHANGELOG.md ".artifacts/release/$GITHUB_REF_NAME/"
       - uses: actions/upload-artifact@v4

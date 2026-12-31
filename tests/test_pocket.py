@@ -1,5 +1,7 @@
 from pathlib import Path
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -10,6 +12,15 @@ import usb
 
 
 class PocketTests(unittest.TestCase):
+    def test_missing_toolchain(self):
+        with tempfile.TemporaryDirectory() as work:
+            result = subprocess.run([sys.executable, Path("scripts/doctor.py").resolve()], cwd=work,
+                                    env={"PATH": "", "PLATFORMIO_CORE_DIR": work}, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        for missing in ("git", "project Python environment", "local website tool astro"):
+            self.assertIn("Missing " + missing, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_profiles(self):
         ini = Path("platformio.ini").read_text()
         sim = Path("simulator/macos.ini").read_text()
@@ -68,3 +79,15 @@ class PocketTests(unittest.TestCase):
 
     def test_eligibility(self):
         self.assertFalse(fw.approved(dict(hardware=True, build=True, simulated=False)))
+
+    @unittest.skipUnless(Path(".pio/build/eego_a4/firmware.factory.bin").exists(), "Build A4 for layout checks")
+    def test_installed_application(self):
+        d = pocket.DEVICES["eego"]
+        _, meta = fw.inspect(d, d["env"])
+        factory = Path(".pio/build/eego_a4/firmware.factory.bin").read_bytes()
+        dump = factory.ljust(usb.SIZE, b"\xff")
+        usb.compatible(dump, meta)
+        with self.assertRaisesRegex(ValueError, "active slot"):
+            usb.compatible(dump[:0xe000] + b"\x02" + dump[0xe001:], meta)
+        with self.assertRaisesRegex(ValueError, "Wrong board"):
+            usb.compatible(dump, dict(meta, board="x4pro"))
