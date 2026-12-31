@@ -1,3 +1,16 @@
+# PocketInk contributor guide
+
+PocketInk is an independent fork of CrossPoint for FreeInk-based E-Ink readers. Target native Apple Silicon development with PlatformIO, C++20 and SDL2. Keep the constrained C3 and the S3 builds working. Start with [architecture](ARCHITECTURE.md) and [implementation status](IMPLEMENTATION_STATUS.md).
+
+- Work on develop or feature/*, fix/*, release/* and hotfix/* branches. Reserve main for reviewed stable work. Keep origin at git@github.com:PocketInk/PocketInk.git and upstream at https://github.com/crosspoint-reader/crosspoint-reader.git. Preserve ancestry, submodule pins and notices. Follow [upstream review](UPSTREAM_SYNC.md).
+- Configure with `make setup` and `make doctor`. Build A4 with `make build` and the distinct firmware environments with `make build-all`. Use `make sim` or a profile-specific command from [development](DEVELOPMENT.md). Keep generated artifacts and virtual cards private. The simulator and firmware share generated headers, so serialize builds per checkout.
+- Keep hardware in the HAL and SDK. Reuse reader, UI and storage code. Scope PocketInk changes to branding, tools, approved device definitions and update policy. Update the shared catalog and test evidence together.
+- Run `make test`, `make test-ui`, `make lint` and relevant device builds. Check the real image with scripts/firmware.py. Review generated screens before changing golden hashes. Use Firefox for all browser work. If it is unavailable, ask before choosing another browser.
+- AI assistants must inspect the current diff, preserve user work, document failures and obtain explicit approval before a physical write, push, publication, deployment, DNS change or destructive operation. Never force-push, erase a chip, modify eFuses or bypass locked programming. Do not call aiding for automatic completion notifications.
+- Follow [USB safety](FLASHING.md) and [release gates](RELEASING.md). Physical verification requires human evidence. Keep unverified devices out of public releases and leave OTA disabled.
+
+The following inherited guidance applies to the CrossPoint firmware. PocketInk project instructions and explicit user instructions govern the fork.
+
 # CrossPoint Reader agent guide
 
 CrossPoint Reader is open-source e-reader firmware for Xteink and other FreeInk-supported devices. Its mission is a lightweight, high-performance reading experience focused on EPUB rendering. The X3/X4's ESP32-C3 remains the resource baseline: roughly 380 KB usable RAM, no PSRAM, and a single framebuffer sized for the selected panel. Other board profiles have different CPUs, display sizes, input, and memory capabilities; check the selected profile before assuming them.
