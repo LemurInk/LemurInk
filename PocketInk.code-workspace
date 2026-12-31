@@ -1,0 +1,193 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+    "platformio-ide.useBuiltinPIOCore": false,
+    "platformio-ide.customPATH": "${workspaceFolder}/.venv/bin",
+    "files.watcherExclude": {
+      "**/.pio/**": true,
+      "**/.cache/**": true,
+      "**/.state/**": true
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "platformio.platformio-ide",
+      "ms-vscode.cpptools",
+      "ms-python.python",
+      "astro-build.astro-vscode",
+      "ms-playwright.playwright"
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "PocketInk Build simulator · EEGOREAD A4",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-build-eego"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Launch simulator · EEGOREAD A4",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-eego"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Build simulator · EEGOREAD A4 Lite",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-build-eego-lite"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Launch simulator · EEGOREAD A4 Lite",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-eego-lite"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Build simulator · Metalio E-Ink 4",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-build-metalio"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Launch simulator · Metalio E-Ink 4",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-metalio"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Build simulator · Xteink X3",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-build-x3"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Launch simulator · Xteink X3",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-x3"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Build simulator · Xteink X4",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-build-x4"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Launch simulator · Xteink X4",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-x4"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Build simulator · Xteink X4 Pro",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-build-x4-pro"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk Launch simulator · Xteink X4 Pro",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "sim-x4-pro"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk · make setup",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "setup"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk · make doctor",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "doctor"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk · make build",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "build"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk · make test",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "test"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk · make test-ui",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "test-ui"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "PocketInk · make website",
+        "type": "process",
+        "command": "make",
+        "args": [
+          "website"
+        ],
+        "problemMatcher": []
+      }
+    ]
+  }
+}

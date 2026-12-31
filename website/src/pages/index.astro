@@ -1,0 +1,111 @@
+---
+import Layout from '../Layout.astro'
+import Devices from '../Devices.astro'
+import { url, repo } from '../catalog'
+import { releases } from '../releases'
+const latest = releases.find((r) => r.channel === 'stable')
+---
+
+<Layout title="Read freely. Open-source E-Ink firmware">
+  <section class="wrap hero" data-enter>
+    <div>
+      <small>Open-source E-Ink firmware</small>
+      <h1>
+        Your reader.
+        <br />
+        <em>Your rules.</em>
+      </h1>
+      <p>
+        PocketInk gives you control over how you read. Open an EPUB from your SD card, set the type and turn
+        the page.
+      </p>
+      <div class="actions">
+        <a class="button" href={url('install/')}>
+          Check your reader <span aria-hidden="true">→</span>
+        </a>
+        <a href={url('docs/')}>Read the docs</a>
+      </div>
+      <p class="note">
+        {latest ? (
+          <a href={url('releases/')}>Stable · v{latest.version}</a>
+        ) : (
+          'Six simulator profiles · Hardware testing pending'
+        )}
+      </p>
+    </div>
+    <div class="print" data-visual>
+      <svg viewBox="0 0 640 740" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <circle cx="488" cy="158" r="85" fill="#faf8ef" />
+        {Array.from({ length: 92 }, (_, i) => (
+          <path
+            d={`M-12 ${230 + i * 6} C160 ${130 + i * 9}, 340 ${590 + i * 2}, 665 ${266 + i * 6.7}`}
+            fill="none"
+            stroke="#958e7b"
+            stroke-width=".95"
+          />
+        ))}
+      </svg>
+      <button id="reader" aria-label="Turn the sample page" aria-pressed="false">
+        <img
+          src={url('night-train.png')}
+          data-next={url('three-flashes.png')}
+          width="552"
+          height="768"
+          alt="The night train, page one on the A4 simulator"
+        />
+        <span>PocketInk</span>
+      </button>
+      <button id="turn" aria-controls="reader">
+        Turn page <span aria-hidden="true">↗</span>
+      </button>
+    </div>
+  </section>
+  <section class="wrap listing">
+    <small>Device catalog</small>
+    <h2>Find your reader</h2>
+    <p>These profiles run on the desktop. Physical testing is still pending.</p>
+    <Devices />
+  </section>
+  <section class="paper">
+    <div class="wrap feature">
+      <div>
+        <small>Inside PocketInk</small>
+        <h2>
+          From the shelf
+          <br />
+          to the page
+        </h2>
+        <p>
+          Browse local files, open a book and swipe to keep reading. Try the same steps on a Mac with a
+          virtual SD card.
+        </p>
+        <a href={url('docs/development/')}>Run the simulator →</a>
+      </div>
+      <div class="details">
+        <h3>Built in the open</h3>
+        <p>
+          Follow the changes from CrossPoint Reader, inspect the source or build the firmware for your own
+          tests.
+        </p>
+        <a href={repo}>Explore the code ↗</a>
+      </div>
+    </div>
+  </section>
+  <script>
+    const reader = document.querySelector<HTMLButtonElement>('#reader')!
+    const turn = document.querySelector<HTMLButtonElement>('#turn')!
+    const page = reader.querySelector('img')!
+    reader.onclick = () => {
+      const next = page.dataset.next!
+      page.dataset.next = page.src
+      page.src = next
+      const second = reader.getAttribute('aria-pressed') !== 'true'
+      reader.setAttribute('aria-pressed', String(second))
+      page.alt = second
+        ? 'Three flashes, page two on the A4 simulator'
+        : 'The night train, page one on the A4 simulator'
+      turn.firstChild!.textContent = second ? 'Go back ' : 'Turn page '
+    }
+    turn.onclick = () => reader.click()
+  </script>
+</Layout>

@@ -1,11 +1,11 @@
 export PATH := $(CURDIR)/.venv/bin:$(PATH)
 export ASTRO_TELEMETRY_DISABLED := 1
-export PYTHONPATH := $(CURDIR)/scripts
 .PHONY: setup doctor sim build build-all test test-ui lint backup flash-eego monitor website website-build upstream-check clean
 setup:
 	git submodule update --init --recursive
 	@test -x .venv/bin/python || python3.13 -m venv .venv
 	.venv/bin/python -m pip install -r config/tools.txt
+	python3 scripts/firmware.py index website/public/firmware
 	cd website && pnpm install --frozen-lockfile && pnpm exec playwright install firefox
 doctor:
 	python3 scripts/doctor.py
@@ -20,12 +20,12 @@ build-all upstream-check:
 build-%:
 	python3 scripts/pocket.py build $*
 test:
-	python3 -m unittest discover -s tests
+	PYTHONPATH=scripts python3 -m unittest discover -s tests
 	cmake -S test -B build/test
 	cmake --build build/test -j 6
 	ctest --test-dir build/test --output-on-failure -j 6
 test-ui: sim-build-eego
-	python3 tests/ui.py
+	PYTHONPATH=scripts python3 tests/ui.py
 	cd website && pnpm test
 lint:
 	git diff --check

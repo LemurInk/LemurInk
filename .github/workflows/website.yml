@@ -23,7 +23,7 @@ jobs:
           gh release list --exclude-drafts --limit 20 --json tagName --jq '.[].tagName' |
           while read -r tag; do
             [[ "$tag" == v* ]] || continue
-            gh release download "$tag" --pattern 'pocketink-*' --pattern 'LICENSE-*.txt' --dir "$root/$tag"
+            gh release download "$tag" --pattern 'pocketink-*.bin' --pattern 'pocketink-*.json' --pattern 'pocketink-*.sha256' --pattern 'LICENSE-*.txt' --dir "$root/$tag"
             mv "$root/$tag"/pocketink-* "$root/"
           done
           python scripts/firmware.py index "$root"
