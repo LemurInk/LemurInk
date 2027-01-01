@@ -1,11 +1,11 @@
 # PocketInk implementation status
 
-Local macOS arm64 verification on 2027-01-01. The development artifacts use source commit 7bb430a6 plus the reviewed working-tree OTA change. Later changes cover diagnostics, CI, tests, documentation, web layout and private A4 OTA. The owner reports that a locally built image installs and boots on the frontlit A4; network update and rollback still require physical evidence.
+Local macOS arm64 verification on 2027-01-01. The development artifacts use source commit 7bb430a6 plus the reviewed working-tree OTA change. Later changes cover diagnostics, CI, tests, documentation, web layout and private A4 OTA. The owner reports a successful private HTTPS update and a controlled rollback on the frontlit A4.
 
 | Reader | Environment | Firmware | SDL | Physical | App bytes | SHA-256 prefix |
 | --- | --- | --- | --- | --- | ---: | --- |
-| EEGOREAD A4 | `eego_a4` | Build verified | Simulator verified | Experimental | 5,561,728 | `63c898649efe` |
-| EEGOREAD A4 Lite | `eego_a4` | Build verified | Simulator verified | Experimental | 5,561,728 | `63c898649efe` |
+| EEGOREAD A4 | `eego_a4` | Build verified | Simulator verified | Owner verified OTA and rollback | 5,561,728 | `653e4a364d3b` |
+| EEGOREAD A4 Lite | `eego_a4` | Build verified | Simulator verified | Experimental | 5,561,728 | `653e4a364d3b` |
 | Metalio E-Ink 4 | `metalio_eink4` | Build verified | Simulator verified | Experimental | 5,531,392 | `5c9d7c93e2f0` |
 | Xteink X3 | `default` | Build verified | Simulator verified | Experimental | 5,613,616 | `cbc5c11f3ac0` |
 | Xteink X4 | `default` | Build verified | Simulator verified | Experimental | 5,613,616 | `cbc5c11f3ac0` |
@@ -23,6 +23,6 @@ The lightless A4 profile is the upstream model for the proposed Lite target. Exa
 
 ## Remaining gates
 
-The installer blocks all public writes because no device has completed physical verification. The local USB commands still require real hardware acceptance, including a verified boot path, backup and recovery. No authorized release exists to verify public distribution. Public OTA stays disabled. The private A4 development client and its local HTTPS trial are implemented, but update, interruption and rollback evidence remains with the owner. The catalog is empty until approval. Review the [upstream licensing questions](licenses/README.md) before distribution.
+Only the frontlit A4 has owner-reported OTA and rollback verification. Every other profile remains unverified. The local USB commands still require real hardware acceptance, including a verified boot path, backup and recovery. Public OTA stays disabled. The catalog remains empty until full A4 physical acceptance and sign-off. Review the [upstream licensing questions](licenses/README.md) before distribution.
 
 The public GitHub repository contains PocketInk main and develop with hosted Actions. The tag ruleset and `firmware-release` approval environment are configured. There has been no GitHub Release, DNS change or Pages deployment from this OTA work. Use [the release gates](RELEASING.md) and [domain instructions](DOMAIN_SETUP.md) only after approval.

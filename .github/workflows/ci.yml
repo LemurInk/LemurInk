@@ -58,7 +58,7 @@ jobs:
           submodules: recursive
       - uses: ./.github/actions/toolchain
       - run: |
-          brew list sdl2 || brew install sdl2
+          brew list sdl2 cairo || brew install sdl2 cairo
           make test
           python - <<'PY'
           from pocket import DEVICES, build
