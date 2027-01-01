@@ -124,7 +124,7 @@ void status(const GfxRenderer& renderer, const char* chapter = nullptr, bool rea
 void header(const GfxRenderer& renderer, const char* title, bool touch, const char* subtitle = nullptr,
             int height = 50);
 int sectionHeader(const GfxRenderer& renderer, Rect area, const char* title, int titleWidth, bool back = false);
-void footerWaves(const GfxRenderer& renderer);
+void footerDots(const GfxRenderer& renderer);
 constexpr int ACTION_HEIGHT = 100;
 int homeCoverHeight(const GfxRenderer& renderer);
 void dim(const GfxRenderer& renderer);
@@ -132,7 +132,7 @@ Rect syncNotice(const GfxRenderer& renderer, const char* heading, const char* de
 void choiceButton(const GfxRenderer& renderer, Rect area, const char* label, bool filled);
 void primaryButton(const GfxRenderer& renderer, Rect area, const char* label);
 void wordmark(const GfxRenderer& renderer, int x, int center, int width);
-void sectionWaves(const GfxRenderer& renderer, Rect area);
+void sectionDots(const GfxRenderer& renderer, Rect area);
 enum class Splash { Boot, Sleep, NoCard };
 void splash(const GfxRenderer& renderer, Splash kind, const char* message);
 void action(const GfxRenderer& renderer, Rect area, UIIcon icon, const char* label, bool focused);

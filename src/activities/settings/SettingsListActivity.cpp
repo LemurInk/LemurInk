@@ -104,7 +104,7 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
   const int top = band + (compact ? 14 : 132);
   if (!compact) {
     renderer.drawRoundedRect(a.x, band + 16, a.width, 106, 1, 16, true);
-    Atelier::sectionWaves(renderer, Rect{a.x + a.width / 2, band + 66, a.width / 2 - 10, 48});
+    Atelier::sectionDots(renderer, Rect{a.x + a.width / 2, band + 66, a.width / 2 - 10, 48});
   }
   const int logoWidth = std::min(236, a.width / 2);
   if (!compact) Atelier::wordmark(renderer, a.x + 14, band + 69, logoWidth);

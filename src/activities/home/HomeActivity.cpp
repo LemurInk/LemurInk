@@ -772,7 +772,6 @@ void HomeActivity::drawPrimary() {
     const int mid = y + artHeight / 2;
     const int d = std::min(artHeight, a.width * 3 / 5);
     renderer.fillRoundedRect(a.x + artWidth - d / 2, y, d, d, d / 2, Color::LightGray);
-    Atelier::sectionWaves(renderer, Rect{0, bottom - 192, renderer.getScreenWidth(), 184});
     Atelier::cover(renderer, Rect{a.x, y, artWidth, artHeight},
                    book.coverBmpPath.empty() ? "" : UITheme::getCoverThumbPath(book.coverBmpPath, artHeight),
                    book.title.c_str());
@@ -796,12 +795,29 @@ void HomeActivity::drawPrimary() {
                         renderer.truncatedText(SMALL_FONT_ID, label, right - text).c_str());
     }
     const int font = Atelier::headingFont(renderer, book.title.c_str());
-    renderer.drawText(font, a.x, meta, renderer.truncatedText(font, book.title.c_str(), a.width).c_str());
-    if (!book.author.empty())
-      renderer.drawText(
-          UI_10_FONT_ID, a.x, meta + 54,
-          renderer.truncatedText(UI_10_FONT_ID, book.author.c_str(), a.width, EpdFontFamily::ITALIC).c_str(), true,
-          EpdFontFamily::ITALIC);
+    int titleWidth;
+    renderer.drawText(
+        font, a.x, meta,
+        renderer.truncatedText(font, book.title.c_str(), a.width, EpdFontFamily::REGULAR, &titleWidth).c_str());
+    int authorWidth = 0;
+    if (!book.author.empty()) {
+      const auto author =
+          renderer.truncatedText(UI_10_FONT_ID, book.author.c_str(), a.width, EpdFontFamily::ITALIC, &authorWidth);
+      renderer.drawText(UI_10_FONT_ID, a.x, meta + 54, author.c_str(), true, EpdFontFamily::ITALIC);
+    }
+
+    const int textWidth = std::min(a.width, std::max(titleWidth, authorWidth));
+    const int dotsLeft = a.x + std::max({a.width / 2, artWidth + 8, textWidth + 10});
+    const int dotsBottom = bottom - 14;
+    const int dotsTop = std::max(bottom - 172, mid + 72);
+    if (right - dotsLeft >= a.width / 4) {
+      Atelier::sectionDots(renderer, Rect{dotsLeft, dotsTop, right - dotsLeft, dotsBottom - dotsTop});
+    } else {
+      const int textBottom =
+          book.author.empty() ? meta + renderer.getLineHeight(font) : meta + 54 + renderer.getLineHeight(UI_10_FONT_ID);
+      Atelier::sectionDots(renderer,
+                           Rect{a.x + a.width / 2, textBottom, a.width - a.width / 2, dotsBottom - textBottom});
+    }
   } else {
     const int y = a.y + (bottom - a.y) / 3;
     if (y - a.y > 136) renderer.drawIcon(BookIcon, a.x + a.width / 2 - 16, y - 62, 32);
@@ -810,7 +826,7 @@ void HomeActivity::drawPrimary() {
     renderer.fillRect(a.x + a.width / 2 - 17, y + 62, 34, 3);
     UITheme::drawCenteredWrappedText(renderer, Rect{a.x, y + 72, a.width, 100}, UI_10_FONT_ID,
                                      missing ? tr(STR_MISSING_BOOK) : tr(STR_ADD_BOOKS), 3);
-    Atelier::sectionWaves(renderer, Rect{0, bottom - 144, renderer.getScreenWidth(), 138});
+    Atelier::sectionDots(renderer, Rect{a.x, bottom - 144, a.width, 130});
   }
   const int n = getMenuItemCount();
   const UIIcon icons[] = {Book, Library, Settings};

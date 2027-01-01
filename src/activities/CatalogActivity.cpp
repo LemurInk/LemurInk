@@ -261,7 +261,7 @@ bool CatalogActivity::buildStatusScreen(UiScreen& screen, const bool boldError, 
                             ACTION_CANCEL);
       break;
     case State::ERROR:
-      if (SETTINGS.uiTheme == CrossPointSettings::LYRA) Atelier::footerWaves(renderer);
+      if (SETTINGS.uiTheme == CrossPointSettings::LYRA) Atelier::footerDots(renderer);
 #if FREEINK_CAP_TOUCH
       if (mappedInput.hasTouch()) {
         catalogCenteredBlock(screen, {{tr(STR_ERROR_MSG), boldError}, {errorMessage.c_str()}, {tr(STR_TAP_TO_RETRY)}});

@@ -462,23 +462,22 @@ void wordmark(const GfxRenderer& r, int x, int center, int width) {
   }
 }
 
-void sectionWaves(const GfxRenderer& r, Rect a) {
-  // Heights of the three wave edges as percentages of the band, left to right.
-  static constexpr uint8_t heights[][17] = {{0, 2, 8, 17, 29, 42, 55, 65, 69, 67, 67, 71, 79, 88, 95, 99, 100},
-                                            {0, 1, 5, 11, 19, 28, 38, 46, 51, 52, 51, 54, 60, 68, 76, 80, 81},
-                                            {0, 0, 2, 6, 11, 17, 23, 28, 32, 35, 35, 36, 40, 47, 55, 61, 63}};
-  for (int x = 0; x < a.width; ++x) {
-    const int step = x * 16 / a.width;
-    const int t = x * 16 % a.width;
-    int edge[3];
-    for (int i = 0; i < 3; ++i) {
-      const auto* h = heights[i];
-      edge[i] = a.height * ((a.width - t) * h[step] + t * h[step + 1]) / (100 * a.width);
-    }
-    for (int y = 0; y < edge[0]; ++y) {
-      static constexpr uint8_t bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
-      const int ink = y < edge[2] ? 6 : y < edge[1] ? 4 : 2;
-      if (bayer[x % 4][y % 4] < ink) r.drawPixel(a.x + x, a.y + a.height - 1 - y);
+void sectionDots(const GfxRenderer& r, Rect a) {
+  const int spacing = std::clamp(r.getScreenWidth() / 42, 8, 14);
+  const int maxRadius = (spacing - 3) / 2;
+  const int width = std::min(a.width, a.height * 5 / 3);
+  const int right = a.x + a.width - 1;
+  const int bottom = a.y + a.height - 1;
+  // Use normalized distances so the dots fade along an ellipse in any band.
+  for (int dy = spacing / 2; dy + spacing / 2 < a.height; dy += spacing) {
+    const int y = dy * 100 / a.height;
+    for (int dx = spacing / 2; dx + spacing / 2 < width; dx += spacing) {
+      const int x = dx * 100 / width;
+      const int strength = 10000 - x * x - y * y;
+      if (strength <= 0) break;
+      const int radius = 1 + ((maxRadius - 1) * strength + 5000) / 10000;
+      r.fillRoundedRect(right - dx - radius, bottom - dy - radius, 2 * radius + 1, 2 * radius + 1, radius,
+                        Color::Black);
     }
   }
 }
@@ -486,9 +485,8 @@ void sectionWaves(const GfxRenderer& r, Rect a) {
 int sectionHeader(const GfxRenderer& r, Rect a, const char* title, int titleWidth, bool back) {
   status(r, nullptr, false, true);
   const int height = a.height < 580 ? 102 : 128;
-  const int start = a.width / 9;
-  const int right = r.getScreenWidth();
-  sectionWaves(r, Rect{a.x + start, a.y + 18, right - a.x - start, height - 18});
+  const int dotsTop = a.height < 580 ? 84 : 58;
+  sectionDots(r, Rect{a.x + a.width / 2, a.y + dotsTop, a.width - a.width / 2, height - dotsTop - 2});
   int font = headingFont(r, title);
   const int y = a.y + (height - 102) / 2;
   const int inset = back && gpio.hasTouch() ? 42 : 0;
@@ -510,7 +508,11 @@ void splash(const GfxRenderer& r, Splash kind, const char* message) {
   const int mid = w / 2, logo = h * 45 / 100;
   const int radius = h / 12;
   const bool sleep = kind == Splash::Sleep;
-  sectionWaves(r, Rect{0, h * 66 / 100, w, h - h * 66 / 100});
+  const auto safe = UITheme::getContentArea(r);
+  const int dotsWidth = safe.width * 2 / 5;
+  const int dotsHeight = safe.height / 4;
+  sectionDots(
+      r, Rect{safe.x + safe.width - dotsWidth, safe.y + safe.height - dotsHeight - 10, dotsWidth - 10, dotsHeight});
   r.fillRoundedRect(mid - radius, h / 6, 2 * radius, 2 * radius, radius, sleep ? Color::Black : Color::LightGray);
   if (sleep) r.fillRoundedRect(mid - radius / 2, h / 6 - radius / 2, 2 * radius, 2 * radius, radius, Color::White);
   const int width = std::min(312, w * 2 / 3);
@@ -524,9 +526,9 @@ void splash(const GfxRenderer& r, Splash kind, const char* message) {
     r.drawCenteredText(SMALL_FONT_ID, h - 68, time);
 }
 
-void footerWaves(const GfxRenderer& r) {
+void footerDots(const GfxRenderer& r) {
   const auto area = content(r, true);
-  sectionWaves(r, Rect{0, area.y + area.height - 135, r.getScreenWidth(), 130});
+  sectionDots(r, Rect{area.x, area.y + area.height - 135, area.width, 130});
 }
 
 int homeCoverHeight(const GfxRenderer& r) {
@@ -552,9 +554,9 @@ Rect syncNotice(const GfxRenderer& r, const char* heading, const char* detail, c
   UITheme::drawCenteredWrappedText(r, Rect{a.x, y - 32, a.width, 88}, headingFont(r, heading), heading, 2, true,
                                    EpdFontFamily::BOLD);
   r.drawLine(mid - 18, y + 66, mid + 18, y + 66, 3, true);
-  const int waves = button.y - 150;
-  UITheme::drawCenteredWrappedText(r, Rect{a.x + 12, y + 78, a.width - 24, waves - y - 78}, UI_10_FONT_ID, detail, 3);
-  sectionWaves(r, Rect{0, waves, r.getScreenWidth(), 126});
+  const int dotsTop = button.y - 150;
+  UITheme::drawCenteredWrappedText(r, Rect{a.x + 12, y + 78, a.width - 24, dotsTop - y - 78}, UI_10_FONT_ID, detail, 3);
+  sectionDots(r, Rect{a.x, dotsTop, a.width, 126});
   primaryButton(r, button, action);
   return button;
 }
@@ -625,7 +627,7 @@ void cover(const GfxRenderer& r, Rect a, const std::string& thumbnail, const cha
     r.fillRect(a.x, a.y, a.width, a.height, false);
     const int d = std::min(a.width, a.height) * 2 / 5;
     r.fillRoundedRect(a.x + (a.width - d) / 2, a.y + a.height / 2 - d / 3, d, d, d / 2, Color::LightGray);
-    sectionWaves(r, Rect{a.x, a.y + a.height / 2, a.width, a.height - a.height / 2});
+    sectionDots(r, Rect{a.x, a.y + a.height / 2, a.width, a.height - a.height / 2});
     r.drawRoundedRect(a.x, a.y, a.width, a.height, 1, 3, true);
     const bool large = a.width >= 190;
     const int font = large                                            ? headingFont(r, title)

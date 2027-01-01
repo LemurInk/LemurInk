@@ -111,7 +111,7 @@ void ClockSyncActivity::render(RenderLock&&) {
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_CLOCK_SYNC));
 
   const int midY = pageHeight / 2;
-  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) Atelier::footerWaves(renderer);
+  if (SETTINGS.uiTheme == CrossPointSettings::LYRA) Atelier::footerDots(renderer);
 
   switch (state) {
     case SYNCING:

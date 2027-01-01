@@ -88,9 +88,12 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
                     assert im.crop((x - 16, 676, x + 16, 708)).histogram()[0] > 100
                 for x in (192, 360):
                     assert im.crop((x - 35, 665, x + 35, 710)).getextrema() == (255, 255)
+                dots = re.findall(rb"\x00+", im.crop((325, 639, 526, 640)).tobytes())
+                assert len(dots) >= 5 and len(dots[0]) < len(dots[-1])
             if key == "eego" and name in ("library", "routes") and shot != "display":
-                # The wave band ends above the list. Neither a blank nor a solid fill is valid.
-                assert 1030 < im.crop((350, 168, 510, 186)).histogram()[0] < 1130
+                # The dots grow toward the right while leaving gaps in the band.
+                dots = re.findall(rb"\x00+", im.crop((410, 177, 526, 178)).tobytes())
+                assert len(dots) >= 5 and len(dots[0]) < len(dots[-1])
                 if name == "library":
                     assert 550 < im.crop((58, 348, 145, 390)).histogram()[0] < 750
                 else:

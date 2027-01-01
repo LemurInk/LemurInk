@@ -748,7 +748,7 @@ void TextSettingsActivity::buildOverview(UiScreen& screen) {
     top += 6;
   }
   const auto [savedX, savedY, savedWidth, savedHeight] = renderer.getClipRect();
-  if (box.y - top > 88) Atelier::sectionWaves(renderer, Rect{safe.x + safe.width / 2, box.y - 85, safe.width / 2, 85});
+  if (box.y - top > 88) Atelier::sectionDots(renderer, Rect{safe.x + safe.width / 2, box.y - 85, safe.width / 2, 85});
   renderer.setClipRect(safe.x, top, safe.width, box.y - top);
   textsettings::renderPreview(renderer, previewLayout_, metrics_.previewPadding, 0,
                               Rect{safe.x, top, safe.width, box.y - top}, nullptr);

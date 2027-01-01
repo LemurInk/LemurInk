@@ -114,11 +114,11 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 In the default Lyra theme, choose **Read** to reopen the book shown on Home. Touch the action or use the direction keys and **Confirm**. **Library** opens the index and **Settings** opens the device controls. Tap **More** or hold **Confirm** to reach the other Home actions, including file transfers and any enabled catalogue or plugin shortcut. **Back** closes that menu.
 
-When the latest file is missing, restore the card or choose another title in Library. To add books, open **Settings → Import books**. A patterned book stands in for missing cover art.
+When the latest file is missing, restore the card or choose another title in Library. To add books, open **Settings → Import books**. A book with a halftone dot pattern stands in for missing cover art in Lyra.
 
 ### 3.2 Reading Mode
 
-In Lyra, the wave motif appears on Home, Library and Settings. Reading starts directly below the status strip. Your status bar preferences control whether it shows a title. The percentage measures the whole book through the end of the displayed page. The two numbers beside **Ch.** count pages in the current chapter. They can change when you change type size. Unknown counts are omitted. See [Reading Mode](#4-reading-mode) for navigation.
+In Lyra, reading starts directly below the status strip. Your status bar preferences control whether it shows a title. The percentage measures the whole book through the end of the displayed page. The two numbers beside **Ch.** count pages in the current chapter. They can change when you change type size. Unknown counts are omitted. See [Reading Mode](#4-reading-mode) for navigation.
 
 In Lyra, open **Text Settings** in the reader menu or tap the center of an EPUB page and choose **T** on the toolbar. The bottom panel previews a passage from the current page. If the page has no text, the reader uses a translated sample.
 
@@ -229,8 +229,8 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 
 - **Sleep Screen**: Which sleep screen to display when the device sleeps:
   
-  - "Dark" (default) - The default dark Crosspoint logo sleep screen
-  - "Light" - The same default sleep screen, on a white background
+  - "Dark" (default) - The PocketInk sleep screen on a dark background
+  - "Light" - The PocketInk sleep screen on a white background
   - "Custom" - Custom images from the SD card; see [Sleep Screen](#37-sleep-screen) below for more information
   - "Cover" - The book cover image
   - "None" - A blank screen
@@ -621,12 +621,12 @@ Open **Sync Progress** from the reader menu or **Settings → Sync** for the mos
 
 ### 3.7 Sleep Screen
 
-The **Sleep Screen** setting controls what is displayed when the device goes to sleep:
+The **Sleep Screen** setting controls what appears when the device goes to sleep. In Lyra, both **Dark** and **Light** show the PocketInk wordmark with a halftone dot pattern.
 
 | Mode               | Behavior                                                                                                                     |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Dark** (default) | The CrossPoint logo on a dark background.                                                                                    |
-| **Light**          | The CrossPoint logo on a white background.                                                                                   |
+| **Dark** (default) | The PocketInk sleep screen on a dark background.                                                                             |
+| **Light**          | The PocketInk sleep screen on a white background.                                                                            |
 | **Custom**         | A custom image from the SD card (see below). Falls back to **Dark** if no custom image is found.                             |
 | **Cover**          | The cover of the currently open book. Falls back to **Dark** if no book is open.                                             |
 | **Cover + Custom** | The cover of the currently open book, shown only while actively reading. Falls back to **Custom** behavior when not reading. |

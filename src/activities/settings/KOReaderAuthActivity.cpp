@@ -93,7 +93,7 @@ void KOReaderAuthActivity::render(RenderLock&&) {
   const auto top = (pageHeight - height) / 2;
   const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
   const bool notice = lyra && state == FAILED && Atelier::content(renderer, true).height >= 600;
-  if (lyra && !notice) Atelier::footerWaves(renderer);
+  if (lyra && !notice) Atelier::footerDots(renderer);
 
   if (notice) {
     Atelier::syncNotice(renderer, mode == Mode::SIGN_UP ? tr(STR_SIGNUP_FAILED) : tr(STR_AUTH_FAILED),

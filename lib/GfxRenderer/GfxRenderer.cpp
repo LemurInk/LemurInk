@@ -2432,13 +2432,15 @@ void GfxRenderer::writeFramebufferRegion(int x, int y, int w, int h, const uint8
 }
 
 std::string GfxRenderer::truncatedText(const int fontId, const char* text, const int maxWidth,
-                                       const EpdFontFamily::Style style) const {
+                                       const EpdFontFamily::Style style, int* originalWidth) const {
+  if (originalWidth) *originalWidth = 0;
   if (!text || maxWidth <= 0) return "";
 
   std::string item = text;
   // U+2026 HORIZONTAL ELLIPSIS (UTF-8: 0xE2 0x80 0xA6)
   const char* ellipsis = "\xe2\x80\xa6";
-  int textWidth = getTextWidth(fontId, item.c_str(), style);
+  const int textWidth = getTextWidth(fontId, item.c_str(), style);
+  if (originalWidth) *originalWidth = textWidth;
   if (textWidth <= maxWidth) {
     // Text fits, return as is
     return item;

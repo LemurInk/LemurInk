@@ -1154,8 +1154,8 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
     UITheme::drawCenteredWrappedText(renderer, Rect{a.x, mid - 120, a.width, 108}, UI_12_FONT_ID, message, 3);
     const char* action = offline ? tr(STR_RETRY) : query.empty() ? tr(STR_BROWSE_FILES) : tr(STR_CLEAR_SEARCH);
     const int buttonY = bottom - 62;
-    const int waves = std::min(128, buttonY - mid);
-    if (waves > 0) Atelier::sectionWaves(renderer, Rect{a.x, buttonY - waves - 6, a.width, waves});
+    const int dotsHeight = std::min(128, buttonY - mid);
+    if (dotsHeight > 0) Atelier::sectionDots(renderer, Rect{a.x, buttonY - dotsHeight - 6, a.width, dotsHeight});
     Atelier::primaryButton(renderer, Rect{a.x, buttonY, a.width, 56}, action);
     hit(a.x, buttonY, a.width, 56, ACTION_BACK, 1);
     return;

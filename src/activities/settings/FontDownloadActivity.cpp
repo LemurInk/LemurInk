@@ -1098,7 +1098,7 @@ void FontDownloadActivity::render(RenderLock&& lock) {
     if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
       const auto a = Atelier::content(renderer, true);
       const int y = a.y + a.height - 58;
-      Atelier::sectionWaves(renderer, Rect{a.x, y - a.height / 6, a.width, a.height / 6});
+      Atelier::sectionDots(renderer, Rect{a.x, y - a.height / 6, a.width, a.height / 6});
       Atelier::primaryButton(renderer, Rect{a.x, y, a.width, 56}, tr(STR_RETRY));
     }
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_RETRY), "", "");

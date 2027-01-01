@@ -205,7 +205,7 @@ void EndOfBookOptions::render(GfxRenderer& renderer, const MappedInputManager& i
   if (SETTINGS.uiTheme == CrossPointSettings::LYRA) {
     renderer.fillRect(safe.x + safe.width / 2 - 16, titleY - 16, 32, 3);
     const int height = safe.height / 6;
-    Atelier::sectionWaves(renderer, Rect{safe.x, safe.y + safe.height - height, safe.width, height});
+    Atelier::sectionDots(renderer, Rect{safe.x, safe.y + safe.height - height, safe.width, height});
   }
   // The list renders through the FreeInkApp so its rows register touch hit
   // rects; renderUi re-derives the device context, picking up any rotation

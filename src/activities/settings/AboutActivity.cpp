@@ -214,7 +214,7 @@ void AboutActivity::buildScreen(UiScreen& screen) {
   if (lyra) {
     const auto a = Atelier::content(renderer, true);
     Atelier::wordmark(renderer, a.x, margin.top + 46, 232);
-    Atelier::sectionWaves(renderer, Rect{a.x + 242, margin.top + 4, a.width - 242, 82});
+    Atelier::sectionDots(renderer, Rect{a.x + 242, margin.top + 4, a.width - 242, 82});
     margin.top += 100;
   }
   screen.setContentMarginFromScreen(margin);

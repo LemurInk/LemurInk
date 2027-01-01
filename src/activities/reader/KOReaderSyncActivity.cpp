@@ -604,7 +604,7 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     }
     if (spacious) {
       const auto body = screen.body();
-      Atelier::sectionWaves(renderer, Rect{0, body.bottom() - 240, renderer.getScreenWidth(), 130});
+      Atelier::sectionDots(renderer, Rect{body.x, body.bottom() - 240, body.width, 130});
       screen.spacer(110);
     }
     auto centered = screen.theme().bodyText;
