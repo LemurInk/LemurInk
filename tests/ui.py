@@ -94,6 +94,9 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
                 for x in (192, 360):
                     assert im.crop((x - 35, 665, x + 35, 710)).getextrema() == (255, 255)
                 assert im.crop((325, 530, 526, 655)).histogram()[0] > 200
+            if key == "eego" and name == "power" and shot == "sleep":
+                # The large day number starts below the weekday label.
+                assert im.crop((40, 180, 200, 190)).getextrema() == (255, 255)
             if key == "eego" and name in ("library", "routes") and shot != "display":
                 # The striped tail sits below the header actions and above the tabs.
                 if name == "library" or shot in ("root", "focus"):

@@ -158,7 +158,7 @@ void drawPocketInkSleepContent(const GfxRenderer& renderer, const PocketInkSleep
     int x = left;
     for (const char* digit = day; *digit; ++digit) {
       x += renderer.drawScaledCodepoint(ATELIER_TITLE_FONT_ID, static_cast<uint32_t>(*digit), EpdFontFamily::REGULAR, x,
-                                        top + 196, 4 * 256);
+                                        top + 224, 4 * 256);
     }
     char monthYear[64];
     snprintf(monthYear, sizeof(monthYear), "%s %d", I18N.get(POCKETINK_MONTHS[date->tm_mon]), date->tm_year + 1900);
