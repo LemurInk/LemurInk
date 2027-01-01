@@ -17,7 +17,7 @@ class PocketTests(unittest.TestCase):
             result = subprocess.run([sys.executable, Path("scripts/doctor.py").resolve()], cwd=work,
                                     env={"PATH": "", "PLATFORMIO_CORE_DIR": work}, capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
-        for missing in ("git", "project Python environment", "local website tool astro"):
+        for missing in ("git", "project Python environment", "cmake"):
             self.assertIn("Missing " + missing, result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 

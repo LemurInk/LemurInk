@@ -4,15 +4,14 @@ Use native macOS arm64 with the Xcode command line tools. Install missing host t
 
 ```sh
 xcode-select -p
-brew install git python@3.13 sdl2 cmake node
-npm install -g pnpm@12.31.0
+brew install git python@3.13 sdl2 cmake
 make setup
 make doctor
 ```
 
-Use Node 24 or 26. The verified machine used Node 26, Python 3.13 and SDL 2.32. The make targets prepend the project's .venv to PATH. For direct commands use `source .venv/bin/activate`. PlatformIO uses pioarduino 6.1.19, platform 55.03.311 and a persistent .cache. The platform may set up its own nested Python environment when fetching tools. For the C3 custom core, check that its pio version matches the outer one. If it differs, use an isolated build account or review the effect on other projects before running `python -m pip --python ~/.platformio/penv/bin/python install pioarduino==6.1.19`.
+The verified machine used Python 3.13 and SDL 2.32. The make targets prepend the project's .venv to PATH. For direct commands use `source .venv/bin/activate`. PlatformIO uses pioarduino 6.1.19, platform 55.03.311 and a persistent .cache. The platform may set up its own nested Python environment when fetching tools. For the C3 custom core, check that its pio version matches the outer one. If it differs, use an isolated build account or review the effect on other projects before running `python -m pip --python ~/.platformio/penv/bin/python install pioarduino==6.1.19`.
 
-Open [PocketInk.code-workspace](PocketInk.code-workspace) in VS Code. Use **Terminal → Run Task** for each simulator build and launch. The recommended extensions cover PlatformIO, Python, C++, Astro and Playwright. A bare upstream PlatformIO build selects C3. Use Make for the PocketInk A4 default.
+Open [PocketInk.code-workspace](PocketInk.code-workspace) in VS Code. Use **Terminal → Run Task** for each simulator build and launch. The recommended extensions cover PlatformIO, Python and C++. A bare upstream PlatformIO build selects C3. Use Make for the PocketInk A4 default.
 
 | Profile | Native simulator | Firmware |
 | --- | --- | --- |
@@ -36,8 +35,6 @@ CROSSPOINT_SIM_INPUT_SCRIPT='900:SHOT:screen.bmp;1300:QUIT' make sim
 
 Output paths in that command are relative to .state/eego. Network calls can reach real hosts. Keep credentials and logs private. Use CROSSPOINT_SIM_HTTP_ROUTES with a local route fixture or CROSSPOINT_SIM_WIFI_AP=fail for offline tests. SDL models frontlight state. It cannot measure voltage, panel timing, ghosting or actual brightness.
 
-## Website
+## Cleanup
 
-Run `make website` and open the URL printed by Astro, normally http://127.0.0.1:4321/. Use `make website-build` for website/dist. Preview a project path with `PAGES_BASE=/PocketInk/ make website-build` and serve that directory at /PocketInk/. Run a normal build again before apex deployment.
-
-`make clean` removes only generated .pio/build, build/test and website/dist. State, backups, package downloads and build caches remain. Never use a broad ignored-file cleanup in this checkout.
+`make clean` removes only generated .pio/build and build/test. State, backups, package downloads and build caches remain. Never use a broad ignored-file cleanup in this checkout.

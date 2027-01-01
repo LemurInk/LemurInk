@@ -22,7 +22,7 @@ done
 PYTHONPATH=scripts .venv/bin/python tests/ui.py eego eego-lite metalio x3 x4 x4-pro
 ```
 
-Firefox checks static output, responsive navigation and the installer at eight widths. Isolated responses serve a genuine development image, with serial access mocked. Tests cover unsupported browsers, missing artifacts, permission denial, protected devices and interrupted writes. They never assert a successful physical flash. Without an A4 image, image-specific cases skip. CTest logs are in build/test/Testing/Temporary, browser captures in website/test-results and simulator evidence in .artifacts/ui.
+CTest logs are in build/test/Testing/Temporary and simulator evidence in .artifacts/ui.
 
 ## Physical acceptance checklist
 

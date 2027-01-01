@@ -1,2 +1,0 @@
-allowBuilds:
-  '@espressif/esptool-js': false

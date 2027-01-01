@@ -40,13 +40,6 @@ flake.*
 # Local development, captures and private dumps
 /backups/
 /.state/
-/website/node_modules/
-/website/dist/
-/website/.astro/
-/website/.taste-skill/
-/website/test-results/
-/website/playwright-report/
-/website/public/firmware/
 .env
 .env.*
 *.pem

@@ -23,4 +23,4 @@ git switch develop
 git push -u origin develop
 ```
 
-Never force-push or push all upstream tags. Configure branch protection and required checks on GitHub. See [release approval](RELEASING.md) and [Pages setup](DOMAIN_SETUP.md).
+Never force-push or push all upstream tags. Configure branch protection and required checks on GitHub. See [release approval](RELEASING.md).

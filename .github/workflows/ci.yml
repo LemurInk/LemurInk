@@ -74,23 +74,3 @@ jobs:
           path: |
             .artifacts/ui/
             build/test/Testing/Temporary/
-  website:
-    needs: firmware
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v4
-        with:
-          name: dev-eego_a4
-          path: .artifacts/development
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - run: |
-          npm install -g pnpm@12.31.0
-          cd website
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps firefox
-          pnpm check
-          pnpm build
-          pnpm test

@@ -18,9 +18,7 @@
     "recommendations": [
       "platformio.platformio-ide",
       "ms-vscode.cpptools",
-      "ms-python.python",
-      "astro-build.astro-vscode",
-      "ms-playwright.playwright"
+      "ms-python.python"
     ]
   },
   "tasks": {
@@ -176,15 +174,6 @@
         "command": "make",
         "args": [
           "test-ui"
-        ],
-        "problemMatcher": []
-      },
-      {
-        "label": "PocketInk · make website",
-        "type": "process",
-        "command": "make",
-        "args": [
-          "website"
         ],
         "problemMatcher": []
       }

@@ -9,14 +9,11 @@ import re
 errors = []
 if not Path(".venv/bin/python").is_file():
     errors.append("Missing project Python environment")
-for tool in ("astro", "playwright"):
-    if not Path("website/node_modules/.bin", tool).is_file():
-        errors.append("Missing local website tool " + tool)
 nested = Path(os.environ.get("PLATFORMIO_CORE_DIR", Path.home() / ".platformio")) / "penv/bin/pio"
 
 versions = {
     "git": r"git version 2\.", "cmake": r"version [34]\.", "clang++": r"clang version (1[6-9]|[2-9]\d)",
-    "sdl2-config": r"^2\.", "node": r"^v(2[4-9]|[3-9]\d)\.", "pnpm": r"^12\.31\.0$",
+    "sdl2-config": r"^2\.",
     "pio": r"version 6\.1\.19$", "esptool": r"5\.7\.0", "python3": r"3\.13\.",
 }
 if nested.is_file():
