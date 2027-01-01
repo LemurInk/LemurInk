@@ -83,6 +83,60 @@ SDK_CAPACITY = "constexpr int kFullRecordCapacity = (1 << 14) + 256 + 64;"
 SDK_CLIENT = PROJECT_DIR / "freeink-sdk/libs/network/SecureNet/src/SecureClient.cpp"
 
 
+SECURE_CLIENT_CA_BEFORE = """  } else if (_rootCA) {
+    wolfSSL_CTX_load_verify_buffer(ctx, reinterpret_cast<const unsigned char*>(_rootCA),
+                                   strlen(_rootCA), WOLFSSL_FILETYPE_PEM);
+  }
+"""
+SECURE_CLIENT_CA_AFTER = """  } else if (_rootCA) {
+    if (wolfSSL_CTX_load_verify_buffer(ctx, reinterpret_cast<const unsigned char*>(_rootCA),
+                                       strlen(_rootCA), WOLFSSL_FILETYPE_PEM) != WOLFSSL_SUCCESS) {
+      if (Serial) Serial.printf("[SecureClient] CA load failed (%s)\\n", label);
+      stop();
+      return 0;
+    }
+    wolfSSL_CTX_set_verify(ctx, WOLFSSL_VERIFY_PEER, nullptr);
+  }
+"""
+SECURE_CLIENT_NAME_BEFORE = """  wolfSSL_UseSNI(ssl, WOLFSSL_SNI_HOST_NAME, host, strlen(host));
+  // Chain verification alone accepts any certificate under the pinned root.
+  if (!_insecure) wolfSSL_check_domain_name(ssl, host);
+"""
+SECURE_CLIENT_NAME_AFTER = """  if (wolfSSL_UseSNI(ssl, WOLFSSL_SNI_HOST_NAME, host, strlen(host)) != WOLFSSL_SUCCESS) {
+    if (Serial) Serial.printf("[SecureClient] SNI setup failed (%s)\\n", label);
+    stop();
+    return 0;
+  }
+  // Chain verification alone accepts any certificate under the pinned root.
+  if (!_insecure && wolfSSL_check_domain_name(ssl, host) != WOLFSSL_SUCCESS) {
+    if (Serial) Serial.printf("[SecureClient] hostname setup failed (%s)\\n", label);
+    stop();
+    return 0;
+  }
+"""
+
+
+def patch_secure_client(env, node):
+    upstream = Path(node.srcnode().get_abspath()).resolve()
+    if upstream != SDK_CLIENT.resolve():
+        return node
+    source = upstream.read_text(encoding="utf-8")
+    for expected in (SECURE_CLIENT_CA_BEFORE, SECURE_CLIENT_NAME_BEFORE):
+        if source.count(expected) != 1:
+            raise RuntimeError("Review SecureClient TLS verification patch for this pinned SDK")
+    patched = source.replace(SECURE_CLIENT_CA_BEFORE, SECURE_CLIENT_CA_AFTER)
+    patched = patched.replace(SECURE_CLIENT_NAME_BEFORE, SECURE_CLIENT_NAME_AFTER)
+    target = Path(env.subst("$BUILD_DIR")) / "patched/SecureClient.cpp"
+    if not target.is_file() or target.read_text(encoding="utf-8") != patched:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(patched, encoding="utf-8")
+        print(f"Patched SecureClient TLS verification: {target}")
+    return env.File(str(target))
+
+
+env.AddBuildMiddleware(patch_secure_client, "*SecureClient.cpp")
+
+
 def patch_internal(env, node):
     upstream = Path(node.srcnode().get_abspath()).resolve()
     library = upstream.parents[2]

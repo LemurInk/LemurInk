@@ -85,8 +85,12 @@ class HttpDownloader {
     std::string acceptLanguage;
     // Extra headers (per-server custom headers), sent to the starting origin only.
     std::vector<Header> headers;
+    // Verified HTTPS rejects HTTP URLs and downgrades. This root and hostname
+    // verification are applied again on every redirect, including the CDN.
+    const char* rootCA = nullptr;
     int* statusOut = nullptr;
     std::string* wwwAuthenticateOut = nullptr;
+    bool requireVerifiedHttps = false;
     bool captureErrorBody = false;
   };
 

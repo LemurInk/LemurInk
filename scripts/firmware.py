@@ -96,14 +96,15 @@ def package(d, env, dest, tag=None):
     print(meta["binary"], meta["sha256"])
 
 
-def index(root):
+def index(root, private_trial=False):
     entries = []
     for path in sorted(root.glob("pocketink-*.json")):
         m = json.loads(path.read_text())
         d = next(d for d in DEVICES.values() if d["id"] == m["device"])
         tag = "v" + m["version"]
         match = TAG.fullmatch(tag)
-        require(match and (match[2] or "stable") == m["channel"] and approved(d), "Unapproved release")
+        eligible = approved(d) or (private_trial and d["key"] == "eego" and m["channel"] == "stable")
+        require(match and (match[2] or "stable") == m["channel"] and eligible, "Unapproved release")
         name = f"pocketink-{tag}-{d['id']}"
         require(path.name == m["manifest"] == name + ".json" and m["binary"] == name + ".bin"
                 and m["chip"] == d["chip"] and m["board"] == d["board"], "Manifest mismatch")
@@ -116,8 +117,19 @@ def index(root):
     root.mkdir(exist_ok=True, parents=True)
     entries.sort(key=lambda m: list(map(int, re.findall(r"\d+", m["version"]))), reverse=True)
     (root / "catalog.json").write_text(json.dumps(entries, indent=2) + "\n")
-    (root / "ota.json").write_text(json.dumps({"enabled": False, "releases": [
-        m for m in entries if m["channel"] in ("stable", "beta")]}, indent=2) + "\n")
+    channels = ("stable",) if private_trial else ("stable", "beta")
+    (root / "ota.json").write_text(json.dumps({"enabled": private_trial, "releases": [
+        m for m in entries if m["channel"] in channels]}, indent=2) + "\n")
+
+
+def private_trial(tag):
+    match = TAG.fullmatch(tag)
+    require(match and not match[2], "Private OTA trial requires a stable vX.Y.Z tag")
+    dest = Path(".artifacts/ota-trial") / tag
+    require(not dest.exists(), "Trial directory already exists")
+    package(DEVICES["eego"], "eego_a4-gh_release", dest, tag)
+    index(dest, private_trial=True)
+    print(f"Private A4 OTA trial: {dest}; do not publish this directory")
 
 
 def release(tag):
@@ -157,5 +169,7 @@ if __name__ == "__main__":
         require(devices, "Unknown build environment")
         for device in devices:
             package(device, arg, Path(".artifacts/development"))
+    elif action == "private-trial":
+        private_trial(arg)
     else:
-        sys.exit("Use verify ENV, index DIRECTORY or release TAG")
+        sys.exit("Use verify ENV, index DIRECTORY, private-trial TAG or release TAG")

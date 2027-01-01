@@ -50,6 +50,26 @@ class PocketTests(unittest.TestCase):
             self.assertEqual(json.loads((Path(work) / "catalog.json").read_text()), [])
             self.assertFalse(json.loads((Path(work) / "ota.json").read_text())["enabled"])
 
+    def test_private_ota_trial_is_separate_from_public_index(self):
+        d = pocket.DEVICES["eego"]
+        data = b"private trial image"
+        name = "pocketink-v0.1.0-eegoread-a4"
+        manifest = dict(device=d["id"], board=d["board"], chip=d["chip"], version="0.1.0", channel="stable",
+                        binary=name + ".bin", manifest=name + ".json", size=len(data), sha256=fw.sha(data),
+                        layout=dict(offset=fw.APP, capacity=fw.LIMIT, table=fw.TABLE, selector=fw.SELECTOR,
+                                    boot="0" * 64))
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / manifest["binary"]).write_bytes(data)
+            (root / manifest["manifest"]).write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "Unapproved release"):
+                fw.index(root)
+            with patch("firmware.verify_image"):
+                fw.index(root, private_trial=True)
+            ota = json.loads((root / "ota.json").read_text())
+            self.assertTrue(ota["enabled"])
+            self.assertEqual([m["device"] for m in ota["releases"]], [d["id"]])
+
     def test_protected(self):
         rom = Mock(CHIP_NAME="ESP32-S3", secure_download_mode=False)
         rom.get_secure_boot_enabled.return_value = rom.get_flash_encryption_enabled.return_value = False

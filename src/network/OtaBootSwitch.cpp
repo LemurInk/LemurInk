@@ -1,14 +1,43 @@
 #include "OtaBootSwitch.h"
 
+#include <Arduino.h>
 #include <Logging.h>
+#include <esp_ota_ops.h>
 #include <esp_rom_crc.h>
 #include <spi_flash_mmap.h>
 #include <string.h>
+
+#include "OtaConfig.h"
 
 namespace ota_boot {
 
 uint32_t computeSeqCrc(uint32_t seq) {
   return esp_rom_crc32_le(UINT32_MAX, reinterpret_cast<const uint8_t*>(&seq), kOtaSeqCrcLen);
+}
+
+bool confirmRunningImage() {
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  if (!running) {
+    LOG_ERR("BOOT", "Cannot determine the running app partition");
+    return false;
+  }
+  esp_ota_img_states_t state;
+  const esp_err_t stateErr = esp_ota_get_state_partition(running, &state);
+  if (stateErr != ESP_OK) {
+    LOG_ERR("BOOT", "Cannot read OTA state for %s: %s", running->label, esp_err_to_name(stateErr));
+    return false;
+  }
+  if (state != ESP_OTA_IMG_PENDING_VERIFY) return true;
+
+  LOG_INF("BOOT", "Confirming %s after %u ms", running->label, static_cast<unsigned>(POCKETINK_OTA_CONFIRM_DELAY_MS));
+  if (POCKETINK_OTA_CONFIRM_DELAY_MS > 0) delay(POCKETINK_OTA_CONFIRM_DELAY_MS);
+  const esp_err_t confirmErr = esp_ota_mark_app_valid_cancel_rollback();
+  if (confirmErr != ESP_OK) {
+    LOG_ERR("BOOT", "OTA confirmation failed: %s", esp_err_to_name(confirmErr));
+    return false;
+  }
+  LOG_INF("BOOT", "%s marked VALID", running->label);
+  return true;
 }
 
 bool switchTo(const esp_partition_t* dest) {

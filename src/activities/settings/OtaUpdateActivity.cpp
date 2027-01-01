@@ -28,10 +28,10 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   requestUpdateAndWait();
 
   const auto res = updater.checkForUpdate();
-  // NO_UPDATE here means the release carries no firmware asset for this board
-  // (expected until per-board assets are published) — not a failure.
+  // A disabled manifest, an older/equal version and no matching stable A4 entry
+  // are normal outcomes rather than network failures.
   if (res == OtaUpdater::NO_UPDATE) {
-    LOG_DBG("OTA", "No firmware asset for this board in latest release");
+    LOG_DBG("OTA", "No enabled stable update for this A4");
     {
       RenderLock lock(*this);
       state = NO_UPDATE;

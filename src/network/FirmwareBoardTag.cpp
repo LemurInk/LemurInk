@@ -1,7 +1,5 @@
 #include "FirmwareBoardTag.h"
 
-#include <BoardConfig.h>
-
 #include <cstring>
 
 // The board name derives from the FREEINK_DEVICE_* build flags so every env
@@ -72,6 +70,7 @@ void Scanner::feed(const uint8_t* data, size_t len) {
           mismatchFound = true;
           return;
         }
+        matchFound = true;
       } else if (nameLen < MAX_NAME && c > 0x20 && c < 0x7F) {
         captured[nameLen++] = c;
       } else {

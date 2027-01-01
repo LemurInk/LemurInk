@@ -11,6 +11,7 @@
 #include "SettingsSection.h"
 #include "activities/UiListActivity.h"
 #include "components/OptionPopup.h"
+#include "network/OtaConfig.h"
 
 struct ButtonGestureSettings;
 
@@ -27,6 +28,9 @@ enum class SettingAction {
   Bluetooth,
   ClearCache,
   RefreshLibrary,
+#if POCKETINK_OTA_ENABLED
+  CheckForUpdates,
+#endif
   SdFirmwareUpdate,
   Language,
   DownloadFonts,

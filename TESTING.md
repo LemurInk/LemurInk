@@ -33,7 +33,7 @@ Obtain explicit approval before a bench write. Record the model, panel revision,
 - [ ] Check refresh, ghosting, corners, logo and sleep screen in portrait, inverted portrait and both landscape orientations.
 - [ ] Exercise touch edges, swipes and every hardware button. Verify models without touch remain navigable.
 - [ ] Open a large EPUB, change typography, turn pages and resume after sleep. Verify SD contents and cached progress after restart.
-- [ ] Test Wi-Fi failure and reconnection, USB enumeration, transfer and serial logs. Confirm OTA remains unavailable.
+- [ ] Test Wi-Fi failure and reconnection, USB enumeration, transfer and serial logs. Confirm public OTA remains unavailable; the private A4 development trial follows [RELEASING.md](RELEASING.md).
 - [ ] Check light control only where fitted, including warm and cool channels. Confirm absence of light settings on the lightless A4.
 - [ ] Record boot and page-turn times, battery drain across a reading session and overnight sleep, repeated wake reliability and free heap under load.
 - [ ] Verify a documented return to working firmware, then attach sanitized evidence before revising catalog flags.

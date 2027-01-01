@@ -13,3 +13,36 @@ The tag workflow repeats CI, generates a temporary PlatformIO configuration for 
 After approval, GitHub Releases hosts the files. Release packaging includes OTA metadata with enabled set to false. Website distribution and deployment are handled outside this repository.
 
 If a check fails, keep the artifacts unpublished, correct the source and create a fresh reviewed tag. Do not rewrite an existing public tag.
+
+## Private A4 OTA trial
+
+This trial is for the frontlit EEGOREAD A4 (`eego_a4`) only. It does not change the hardware flag or authorize a public release. Every physical write requires separate approval. Keep the private CA, server key, local configuration and generated artifacts off public storage.
+
+1. Create an HTTPS server certificate whose SAN contains the computer's LAN IP. Create `src/network/OtaPrivateConfig.local.h` (ignored by `*.local*`) with the manifest URL, its private root CA and a confirmation window:
+
+   ```cpp
+   #pragma once
+   #define POCKETINK_OTA_MANIFEST_URL "https://192.0.2.10:8443/ota.json"
+   #define POCKETINK_OTA_CONFIRM_DELAY_MS 15000
+   inline const char otaPrivateRootCa[] = R"PEM(
+   -----BEGIN CERTIFICATE-----
+   ...private trial CA...
+   -----END CERTIFICATE-----
+   )PEM";
+   #define POCKETINK_OTA_ROOT_CA otaPrivateRootCa
+   ```
+
+   Replace `192.0.2.10` with the actual LAN address. The client checks that CA and the server hostname/IP on every redirect. Do not disable verification for the trial.
+
+2. Build and verify the A4 development image with `make build` and `.venv/bin/python scripts/firmware.py verify eego_a4`. This image has the manual Settings → System → Check updates action. Install the baseline over USB or SD only after separate approval and a verified recovery backup.
+3. Build the candidate with `.venv/bin/pio run -e eego_a4-gh_release`. Its stable version must be newer than the installed version; a stable `0.1.0` is newer than a `0.1.0-dev-...` baseline. Package it with `.venv/bin/python scripts/firmware.py private-trial v0.1.0`, replacing the tag with the actual base version. The command accepts only the frontlit A4 release environment and writes an enabled stable manifest under `.artifacts/ota-trial/TAG`.
+4. Serve that exact directory over HTTPS with the configured certificate. With OpenSSL, run from the trial directory:
+
+   ```sh
+   openssl s_server -quiet -WWW -accept 8443 -cert server.crt -key server.key
+   ```
+
+5. On the reader select Check updates, join Wi-Fi, confirm the offered stable version and keep power connected until restart. The new slot must pass the manifest digest, exact board tag, size and ESP image checks before becoming the boot target. On first boot, wait for the `marked VALID` serial message, then check Settings → Firmware, reading, touch, buttons and frontlight.
+6. Restore the baseline through an approved USB/SD write or prepare a newer candidate, then repeat the update. Reset the reader during the configured confirmation delay. The bootloader must change PENDING_VERIFY to ABORTED and restore the previous slot and version. Then repeat with the server stopped mid-download, an untrusted CA, a certificate for the wrong hostname/IP, an HTTP redirect, a wrong or missing board tag, a wrong size or SHA-256, an equal version and a downgrade. Each case must leave the previous slot selected. Record serial logs and slot state as evidence.
+
+The existing tag workflow remains the distribution path after acceptance: it builds eligible devices, attaches each BIN, manifest and the generated `ota.json`, then waits for `firmware-release` approval. Enabling public OTA later requires a separate reviewed change to both the A4 release build flag and the release manifest policy. Beta and unattended updates are outside this trial.

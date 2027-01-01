@@ -7,9 +7,10 @@
 
 // X4 (and X3) factory bootloaders accept our patch_firmware_image.py-patched
 // firmware.bin (web flasher proves this), but the running ESP-IDF's
-// esp_image_verify rejects with bogus efuse-blk-rev errors. Both SD-card and
-// OTA update paths bypass that runtime check by writing the OTA app partition
-// raw and updating otadata directly — same scheme as the web flasher
+// esp_image_verify rejects with bogus efuse-blk-rev errors. The X3/X4 SD-card
+// path bypasses that runtime check by writing the OTA app partition raw and
+// updating otadata directly — same scheme as the web flasher. A4 OTA uses the
+// standard ESP-IDF path instead.
 // (crosspoint-reader-docs/src/lib/flasher/OtaPartition.ts).
 //
 // Layout reference: esp_flash_partitions.h. CRC covers ota_seq (4 bytes) only.
@@ -39,5 +40,9 @@ uint32_t computeSeqCrc(uint32_t seq);
 //
 // Returns true on success.
 bool switchTo(const esp_partition_t* dest);
+
+// Confirm only an image that the bootloader marked PENDING_VERIFY. A reset
+// before this point lets the bootloader abort it and select the previous slot.
+bool confirmRunningImage();
 
 }  // namespace ota_boot

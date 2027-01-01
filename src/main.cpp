@@ -68,6 +68,9 @@
 #include "components/icons/hiResIcons.h"
 #include "fontIds.h"
 #include "network/CrossPointWebServer.h"
+#if FREEINK_DEVICE_EEGO_A4 && !defined(SIMULATOR)
+#include "network/OtaBootSwitch.h"
+#endif
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
 #include "util/ButtonNavigator.h"
@@ -1134,6 +1137,9 @@ void setup() {
     gpio.update();
   }
 
+#if FREEINK_DEVICE_EEGO_A4 && !defined(SIMULATOR)
+  if (!rebootedFromPanic) ota_boot::confirmRunningImage();
+#endif
   mappedInputManager.beginPowerInput(!isSilentReboot || suppressRestartPower, mappedInputManager.isPowerHeld());
   allowSleepAt = millis() + (isSilentReboot ? 0 : 2000);
 }

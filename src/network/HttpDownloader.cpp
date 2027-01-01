@@ -26,9 +26,12 @@ constexpr int MAX_REDIRECTS = 5;
 // must not balloon the heap.
 constexpr size_t MAX_RESPONSE_BYTES = 4096;
 
-void applyCommonClientSetup(freeink::SecureHttpClient& http) {
+void applyCommonClientSetup(freeink::SecureHttpClient& http, const char* rootCA = nullptr) {
   http.setTimeout(HTTP_TIMEOUT_MS);
-  http.setInsecure();
+  if (rootCA)
+    http.setCACert(rootCA);
+  else
+    http.setInsecure();
   // setUserAgent replaces SecureHttpClient's built-in UA; addHeader would
   // append a second User-Agent header, which strict servers reject (aiohttp
   // answers 400 "Duplicate 'User-Agent' header found").
@@ -123,13 +126,19 @@ bool HttpDownloader::fetchUrl(const std::string& url, const DataCallback& onData
   bool sinkStopped = false;
   if (options.wwwAuthenticateOut) options.wwwAuthenticateOut->clear();
   for (int hop = 0; hop <= MAX_REDIRECTS; ++hop) {
+    if (options.requireVerifiedHttps && (!options.rootCA || current.rfind("https://", 0) != 0)) {
+      LOG_ERR("HTTP", "Refusing unverified or non-HTTPS URL: %s", current.c_str());
+      status = 0;
+      break;
+    }
     freeink::SecureHttpClient http;
     if (!http.begin(current)) {
       LOG_ERR("HTTP", "bad URL: %s", current.c_str());
       status = 0;
       break;
     }
-    applyCommonClientSetup(http);
+    applyCommonClientSetup(http, options.rootCA);
+    if (options.requireVerifiedHttps) http.setReserveFullRecord(true);
     // Credentials belong to the starting origin only: a redirect to another
     // origin (a CDN) must not receive them.
     if (freeink::fetchOrigin(current) == startOrigin) {

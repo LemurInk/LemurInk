@@ -39,3 +39,12 @@ source = board.read_text()
 x3 = "DisplayController::UC8253, 0, {.up = 4, .down = 5, .left = 1, .right = 2}};"
 if x3 in source:
     board.write_text(source.replace(x3, x3[:-2] + ", {}, 792, 528};"))
+
+# TLS record reservation is a firmware-only heap optimization.
+http = header.with_name("SecureHttpClient.h")
+source = http.read_text()
+anchor = "  void setInsecure() {}"
+if "setReserveFullRecord(" not in source:
+    if source.count(anchor) != 1:
+        raise RuntimeError("Review simulator SecureHttpClient compatibility before building")
+    http.write_text(source.replace(anchor, anchor + "\n  void setReserveFullRecord(bool) {}"))
