@@ -1,0 +1,6 @@
+# PocketInk roadmap
+
+1. **EEGOREAD A4** — document real panel and USB identifiers, factory flash layouts and a verified recovery route. Complete the bench checklist before allowing public installation.
+2. **Other readers** — compare the retail Lite board with the lightless A4 profile. Validate Metalio E-Ink 4 and Xteink variants independently, including controller revisions and power consumption.
+3. **Distribution** — resolve third-party source obligations, configure protected environments, run GitHub CI and obtain approval for release and DNS changes.
+4. **OTA** — verify trusted metadata, device-specific channel selection, digest checking, power-loss behavior and rollback before enabling any network update.

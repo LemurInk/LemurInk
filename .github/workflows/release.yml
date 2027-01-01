@@ -1,0 +1,52 @@
+name: Release PocketInk
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  package:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/toolchain
+      - run: |
+          if python -c 'from firmware import DEVICES, approved; exit(not any(approved(d) and d["env"] == "default" for d in DEVICES.values()))'; then
+            pio pkg install -e gh_release
+            python -m pip --python ~/.platformio/penv/bin/python install pioarduino==6.1.19
+          fi
+          python scripts/firmware.py release "$GITHUB_REF_NAME"
+          cp CHANGELOG.md ".artifacts/release/$GITHUB_REF_NAME/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: .artifacts/release/${{ github.ref_name }}/
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    environment: firmware-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: assets
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" --title "PocketInk $GITHUB_REF_NAME" --notes-file assets/CHANGELOG.md assets/*
+  pages:
+    needs: publish
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/website.yml

@@ -1,0 +1,17 @@
+name: CrossPoint changes
+on:
+  schedule:
+    - cron: '15 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - run: |
+          git remote add upstream https://github.com/crosspoint-reader/crosspoint-reader.git
+          make upstream-check >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,96 @@
+name: PocketInk checks
+on:
+  pull_request:
+  push:
+    branches: [main, develop, 'feature/**', 'fix/**', 'release/**', 'hotfix/**']
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.list.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: list
+        run: echo "targets=$(python3 scripts/pocket.py matrix)" >> "$GITHUB_OUTPUT"
+  firmware:
+    needs: matrix
+    # tool-cppcheck@2.20.1 needs libpcre3, unavailable on Ubuntu 26.04.
+    runs-on: ${{ matrix.target == 'eego_a4' && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.matrix.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/toolchain
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/packages
+            .cache
+          key: pio-${{ matrix.target }}-${{ hashFiles('platformio.ini', 'config/tools.txt', 'scripts/patch*.py') }}
+      - run: |
+          pio pkg install -e "${{ matrix.target }}"
+          python -m pip --python ~/.platformio/penv/bin/python install pioarduino==6.1.19
+          pio run -e "${{ matrix.target }}"
+          python scripts/firmware.py verify "${{ matrix.target }}"
+      - name: Run Python tests and cppcheck
+        if: matrix.target == 'eego_a4'
+        run: |
+          python -m unittest discover -s tests
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpcre3
+          pio check -e eego_a4 --fail-on-defect high
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev-${{ matrix.target }}
+          path: .artifacts/development/
+  native:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/toolchain
+      - run: |
+          brew list sdl2 || brew install sdl2
+          make test
+          python - <<'PY'
+          from pocket import DEVICES, build
+          import subprocess
+          for key, device in DEVICES.items():
+              build(device["sim"])
+              subprocess.run(["python", "tests/ui.py", key], check=True)
+          PY
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-evidence
+          path: |
+            .artifacts/ui/
+            build/test/Testing/Temporary/
+  website:
+    needs: firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: dev-eego_a4
+          path: .artifacts/development
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: |
+          npm install -g pnpm@12.31.0
+          cd website
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps firefox
+          pnpm check
+          pnpm build
+          pnpm test

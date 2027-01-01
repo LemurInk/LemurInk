@@ -1,0 +1,16 @@
+name: PocketInk toolchain
+description: Install the pinned firmware build tools
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.13'
+        cache: pip
+        cache-dependency-path: |
+          config/tools.txt
+          scripts/requirements.txt
+    - shell: bash
+      run: |
+        python -m pip install -r config/tools.txt
+        echo "PYTHONPATH=$GITHUB_WORKSPACE/scripts" >> "$GITHUB_ENV"
