@@ -52,6 +52,8 @@ jobs:
           path: .artifacts/development/
   native:
     runs-on: macos-latest
+    env:
+      DYLD_FALLBACK_LIBRARY_PATH: /opt/homebrew/lib
     steps:
       - uses: actions/checkout@v6
         with:

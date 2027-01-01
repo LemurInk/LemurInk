@@ -1,6 +1,6 @@
 # Release procedure
 
-No PocketInk release is approved. Keep development images private. Never publish from an unreviewed branch.
+The owner approved `v0.1.0` for the frontlit A4 after private OTA and rollback tests. This is a scoped owner exception: the remaining bench checklist and the license questions below stay disclosed, not marked completed or resolved. Other devices and later releases require their own approval; `approvedRelease` in the device catalog is keyed to `v0.1.0`. Never publish from an unreviewed branch.
 
 1. Complete [physical acceptance](TESTING.md). Record the tested hardware revision and supporting evidence. Only change the matching device's hardware flag after sign-off. The catalog also requires build and simulator verification. A4 Lite needs independent proof of retail board equivalence.
 2. Resolve the outstanding source and license questions recorded by [CrossPoint](licenses/README.md), including the hyphenation patterns and prebuilt platform libraries. Keep corresponding sources, pinned submodules, build scripts and third-party notices available. Review generated LICENSE files for every environment.

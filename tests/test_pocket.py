@@ -62,13 +62,17 @@ class PocketTests(unittest.TestCase):
             root = Path(work)
             (root / manifest["binary"]).write_bytes(data)
             (root / manifest["manifest"]).write_text(json.dumps(manifest))
-            with self.assertRaisesRegex(ValueError, "Unapproved release"):
-                fw.index(root)
             with patch("firmware.verify_image"):
+                fw.index(root)
+                self.assertFalse(json.loads((root / "ota.json").read_text())["enabled"])
                 fw.index(root, private_trial=True)
             ota = json.loads((root / "ota.json").read_text())
             self.assertTrue(ota["enabled"])
             self.assertEqual([m["device"] for m in ota["releases"]], [d["id"]])
+            (root / manifest["manifest"]).write_text(json.dumps(dict(manifest, version="0.1.1")))
+            with self.assertRaisesRegex(ValueError, "Unapproved release"):
+                fw.index(root)
+            self.assertFalse(fw.approved(d, "v0.1.0-beta.1"))
 
     def test_protected(self):
         rom = Mock(CHIP_NAME="ESP32-S3", secure_download_mode=False)

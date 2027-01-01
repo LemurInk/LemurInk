@@ -53,8 +53,13 @@ def check_layout(layout):
             "Unverified boot, partition table or OTA selector")
 
 
-def approved(d):
-    return all(d[field] is True for field in ("hardware", "build", "simulated"))
+def approved(d, tag=None):
+    eligible = all(d[field] is True for field in ("hardware", "build", "simulated"))
+    if tag is None:
+        return eligible
+    return all(d[field] is True for field in ("build", "simulated")) and (
+        eligible or d.get("approvedRelease") == tag
+    )
 
 
 def inspect(d, env, version=None):
@@ -103,7 +108,7 @@ def index(root, private_trial=False):
         d = next(d for d in DEVICES.values() if d["id"] == m["device"])
         tag = "v" + m["version"]
         match = TAG.fullmatch(tag)
-        eligible = approved(d) or (private_trial and d["key"] == "eego" and m["channel"] == "stable")
+        eligible = approved(d, tag) or (private_trial and d["key"] == "eego" and m["channel"] == "stable")
         require(match and (match[2] or "stable") == m["channel"] and eligible, "Unapproved release")
         name = f"pocketink-{tag}-{d['id']}"
         require(path.name == m["manifest"] == name + ".json" and m["binary"] == name + ".bin"
@@ -135,7 +140,7 @@ def private_trial(tag):
 def release(tag):
     match = TAG.fullmatch(tag)
     require(match, "Use vX.Y.Z, vX.Y.Z-beta.N or vX.Y.Z-nightly.N")
-    selected = [d for d in DEVICES.values() if approved(d)]
+    selected = [d for d in DEVICES.values() if approved(d, tag)]
     require(selected, "No hardware-verified profiles")
     ini = Path("platformio.ini")
     config = configparser.ConfigParser()
