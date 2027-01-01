@@ -196,9 +196,10 @@ def library(key, language):
 
 
 def control_center():
+    # Drag past the track so the last held sample reaches minimum brightness.
     run("eego", "control-center",
         "450:TAP:250,29;850:SHOT:panel.bmp;1050:TAP:485,125;1350:TAP:65,221;1750:SHOT:active.bmp;"
-        "2150:SWIPE:310,125,94,125,300;2850:TAP:452,221;3250:SHOT:ends.bmp;3550:TAP:90,290;"
+        "2150:SWIPE:310,125,16,125,500;2850:TAP:452,221;3250:SHOT:ends.bmp;3550:TAP:90,290;"
         "3900:SHOT:off.bmp;4200:TAP:276,500;4650:QUIT",
         ["Entering activity: FrontlightPanel", "Jasność", "60%", "61%", "Barwa ciepła", "49%",
          "Exiting activity: FrontlightPanel"], ["panel", "active", "ends", "off"],
