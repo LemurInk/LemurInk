@@ -29,7 +29,7 @@ Firefox checks static output, responsive navigation and the installer at eight w
 Obtain explicit approval before a bench write. Record the model, panel revision, chip, build SHA, app digest, test conditions and result for each item.
 
 - [ ] Back up the SD card and verify the private flash dump. Confirm access to the manufacturer's recovery mode.
-- [ ] Confirm cold boot, restart and About version. Check recovery after a controlled interruption only on a designated test unit with an approved recovery plan.
+- [ ] Confirm cold boot, restart and the version under Settings → Firmware. Check recovery after a controlled interruption only on a designated test unit with an approved recovery plan.
 - [ ] Check refresh, ghosting, corners, logo and sleep screen in portrait, inverted portrait and both landscape orientations.
 - [ ] Exercise touch edges, swipes and every hardware button. Verify models without touch remain navigable.
 - [ ] Open a large EPUB, change typography, turn pages and resume after sleep. Verify SD contents and cached progress after restart.

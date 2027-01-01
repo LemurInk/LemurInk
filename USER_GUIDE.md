@@ -221,9 +221,9 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 
 ### 3.6 Settings
 
-Lyra shows the installed version beside the PocketInk wordmark. On short screens the version appears below the heading and the logo is hidden. Tap the heading to go back. Start with **Display**, **Controls**, **Sync**, **Import books**, **System** or **Connectivity**. Scroll for **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. Available controls depend on the hardware.
+Tap the heading to go back. Start with **Display**, **Controls**, **Sync**, **Import books**, **System**, **Connectivity** or **Firmware**. Scroll for **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. **Firmware** shows the PocketInk wordmark, installed software version and device information. On EEGO Reader A4, it also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.** Available controls depend on the hardware.
 
-Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
+Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), and firmware updates. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
 #### 3.6.1 Display
 
@@ -371,8 +371,6 @@ Side buttons, and Taps and gestures where supported by the device. See the
   - "Confirm" / "Back" - On devices where the power button is separate from Confirm, a click acts as that front button; holding still sleeps. See the [Controls guide](docs/controls.md).
 
 #### 3.6.4 System
-
-**About** shows hardware and firmware information. On EEGO Reader A4, it also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.**
 
 - **Time to Auto-Sleep** (**Settings → Display**): Set the duration of inactivity before the device automatically goes to sleep; options are 1, 3, 5, 10 (default), 15 or 30 minutes.
 

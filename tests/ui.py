@@ -64,20 +64,23 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
             assert json.loads((cache/"koreader.json").read_text())["syncOnSleep"]
         if name=="routes":
             version=text.split("Starting PocketInk version ",1)[1].splitlines()[0]
-            assert version in text.split("Entering activity: SettingsList")[1]
+            settings=text.split("Entering activity: SettingsList",1)[1]
+            root,firmware=settings.split("Entering activity: Firmware",1)
+            assert version not in root
+            assert version in firmware
         digests = []
         for shot in shots:
             im = Image.open(Path(work) / (shot + ".bmp")).convert("L")
             assert im.size == tuple(d["resolution"][::1 if orientation % 2 else -1])
             assert im.getextrema() == (0, 255), shot
             if key == "eego" and name == "system" and shot == "rows":
-                # System has seven 72 px rows. The touch cursor must not shade the first one.
-                for y in range(215, 576, 72):
-                    assert 230 <= im.crop((30, y, 515, y+1)).histogram()[0] <= 245
+                # System has six 72 px rows. The touch cursor must not shade the first one.
+                for y in range(215, 575, 72):
+                    dark = im.crop((30, y, 515, y+1)).histogram()[0]
+                    assert 230 <= dark <= 245, (y, dark)
                 assert im.crop((200, 154, 410, 208)).getextrema() == (255, 255)
                 assert 100 < im.crop((480, 300, 525, 345)).histogram()[0] < 250
                 assert im.crop((480, 370, 525, 414)).histogram()[0] > 550
-                assert im.crop((30, 580, 240, 650)).histogram()[0] > 800
             if key == "x4" and name == "focus" and shot == "settings":
                 for x in (40, 136, 252, 348):
                     # Every physical key needs a legible label on a cleared background.
@@ -96,8 +99,8 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
                 assert len(dots) >= 5 and len(dots[0]) < len(dots[-1])
                 if name == "library":
                     assert 550 < im.crop((58, 348, 145, 390)).histogram()[0] < 750
-                else:
-                    for y in range(390, 683, 73):
+                elif shot in ("root", "focus"):
+                    for y in range(279, 680, 80):
                         assert im.crop((60, y, 490, y + 1)).histogram()[0] >= 200
             if name == "routes" and shot == "display" and key == "eego":
                 # Display keeps the same inset status rule as the Settings landing page.
@@ -280,22 +283,24 @@ def settings(key, language):
         if not touch and i:
             actions+=f"{t}:DOWN;"
             t+=300
-        action = f"TAP:180,{346+i*75}" if touch else "ENTER"
+        action = f"TAP:180,{240+i*80}" if touch else "ENTER"
         actions+=f"{t}:{action};"
         if i == 0:
             actions+=f"{t+400}:SHOT:display.bmp;"
         actions+=f"{t+600}:{back};"
         t+=1200
-    actions+=f"{t}:SHOT:focus.bmp;{t+300}:{back};{t+1100}:QUIT"
+    open_firmware = "TAP:180,720" if touch else "ENTER"
+    actions+=f"{t}:SHOT:focus.bmp;{t+300}:DOWN;{t+600}:{open_firmware};{t+1400}:SHOT:firmware.bmp;{t+2100}:{back};{t+2900}:QUIT"
     run(key, "routes",actions,["Entering activity: SettingsList"]+["Entering activity: Settings"]*4+["Entering activity: SyncStatus","Entering activity: NetworkModeSelection",
+        "Entering activity: Firmware", ("Łączność" if language=="PL" else "Connectivity")+" | Firmware", "PocketInk",
         "Importuj książki" if language=="PL" else "Import books", "System"],
-        ["root","display","focus"],setup=lambda c:books(c,TRAIN),language=language)
+        ["root","display","focus","firmware"],setup=lambda c:books(c,TRAIN),language=language)
     if touch and language == "PL":
         log = (out/key/language/"routes/serial.log").read_text()
         assert "Czcionka interfejsu" in log and "Przywróć podświetlenie" in log
-        run(key, "system", enter+"950:TAP:180,647;1500:SHOT:rows.bmp;1900:DOWN;2350:SHOT:focus.bmp;"
+        run(key, "system", enter+"950:TAP:180,560;1500:SHOT:rows.bmp;1900:DOWN;2350:SHOT:focus.bmp;"
             "2700:TAP:180,468;3200:SHOT:clock.bmp;3600:TAP:42,84;4150:QUIT",
-            ["Język | Polski", "Rozszerzenia plików", "O urządzeniu", "Strefa czasowa"],
+            ["Język | Polski", "Rozszerzenia plików", "Strefa czasowa"],
             ["rows", "focus", "clock"], setup=lambda c:books(c,TRAIN), language=language)
         folder=out/key/language/"system"
         with Image.open(folder/"focus.png") as focused:
@@ -308,7 +313,7 @@ def opds_forms():
         books(card, TRAIN)
         (card/".crosspoint/opds.json").write_text(json.dumps(dict(servers=[
             dict(name=title,url=f"https://{title.lower()}.invalid/opds") for title in ("Coast","Hills")])))
-    enter = "400:TAP:455,700;950:TAP:180,719;1450:TAP:180,324;"
+    enter = "400:TAP:455,700;950:TAP:180,640;1450:TAP:180,324;"
     run("eego","opds-add",enter+"1950:SHOT:list.bmp;2250:TAP:260,700;2750:SHOT:editor.bmp;"
         "3100:TAP:280,700;3650:SHOT:url.bmp;3900:TAP:475,721;4700:QUIT",
         ["Entering activity: OpdsSettings","https://","Entering activity: KeyboardEntry"],
@@ -332,7 +337,7 @@ def sync_card(card, current=TRAIN, smart=False):
 
 def sync(key,language):
     touch=key=="eego"
-    enter=("400:TAP:428,700;950:TAP:175,495;" if touch else
+    enter=("400:TAP:428,700;950:TAP:175,400;" if touch else
            "400:UP;750:ENTER;1150:DOWN;1450:DOWN;1750:ENTER;")
     back="SWIPE:2,350,240,350,160" if touch else "BACK"
     for case,setup in [("setup",lambda c:books(c,TRAIN)),("unread",sync_card)]:
@@ -395,7 +400,7 @@ def reflow_offset():
 
 def agreement():
     run("eego","agreement","450:SHOT:home.bmp;700:TAP:275,730;1350:SHOT:shelf.bmp;1650:TAP:45,82;"
-        "2250:TAP:428,700;2750:TAP:160,495;3300:SHOT:status.bmp;3600:TAP:205,560;4000:TAP:45,80;"
+        "2250:TAP:428,700;2750:TAP:160,400;3300:SHOT:status.bmp;3600:TAP:205,560;4000:TAP:45,80;"
         "4550:TAP:45,80;5200:TAP:95,700;5900:SHOT:page.bmp;6250:QUIT",
         ["Entering activity: Home"]*3+["Entering activity: Library","Entering activity: SettingsList",
         "Entering activity: SyncStatus","Entering activity: EpubReader","Mara"],

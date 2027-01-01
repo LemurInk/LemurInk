@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "AboutActivity.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "SettingsActivity.h"
@@ -18,7 +19,6 @@
 #include "components/UiAppHelpers.h"
 #include "components/icons/settingsList.h"
 #include "components/themes/lyra/LyraTheme.h"
-#include "fontIds.h"
 
 namespace fui = freeink::ui;
 
@@ -35,6 +35,7 @@ constexpr Destination rows[] = {{StrId::STR_CAT_DISPLAY, &icon_smartphone_32, Se
                                 {StrId::STR_IMPORT_BOOKS, &icon_download_32, SettingsSection::End, &icon_book_open_32},
                                 {StrId::STR_CAT_SYSTEM, &icon_settings_32, SettingsSection::General},
                                 {StrId::STR_SETTINGS_NETWORK, &icon_wifi_32, SettingsSection::Network},
+                                {StrId::STR_FIRMWARE, &icon_settings_32},
                                 {StrId::STR_CAT_READER, &icon_book_open_32, SettingsSection::Reader},
                                 {StrId::STR_LIBRARY, &icon_library_32, SettingsSection::Library},
                                 {StrId::STR_BROWSE_FILES, &icon_folder_32}};
@@ -100,18 +101,7 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
   const int bottom = a.y + a.height;
   const int band = Atelier::sectionHeader(renderer, a, tr(STR_SETTINGS_TITLE), a.width);
   if (mappedInput.hasTouch()) HeaderBackTapTarget::set(a.x - 8, a.y, a.width + 16, band - a.y);
-  const bool compact = a.height < 580;
-  const int top = band + (compact ? 14 : 132);
-  if (!compact) {
-    renderer.drawRoundedRect(a.x, band + 16, a.width, 106, 1, 16, true);
-    Atelier::sectionDots(renderer, Rect{a.x + a.width / 2, band + 66, a.width / 2 - 10, 48});
-  }
-  const int logoWidth = std::min(236, a.width / 2);
-  if (!compact) Atelier::wordmark(renderer, a.x + 14, band + 69, logoWidth);
-  const int versionX = a.x + (compact ? 52 : logoWidth + 26);
-  renderer.drawText(SMALL_FONT_ID, versionX, band + (compact ? -40 : 42),
-                    renderer.truncatedText(SMALL_FONT_ID, CROSSPOINT_VERSION, a.x + a.width - versionX - 10).c_str());
-
+  const int top = band + 14;
   screen.setContentMarginFromScreen({int16_t(top), 0, int16_t(renderer.getScreenHeight() - bottom), 0});
   props.labelText = screen.theme().bodyText;
   props.labelText.bold = true;
@@ -145,6 +135,7 @@ void SettingsListActivity::activateIndex(const int index) {
   }
   std::unique_ptr<Activity> child;
   if (dest.label == StrId::STR_SYNC) child = makeUniqueNoThrow<SyncStatusActivity>(renderer, mappedInput);
+  if (dest.label == StrId::STR_FIRMWARE) child = makeUniqueNoThrow<AboutActivity>(renderer, mappedInput);
   if (dest.label == StrId::STR_BROWSE_FILES) child = makeUniqueNoThrow<FileBrowserActivity>(renderer, mappedInput);
   if (child) startActivityForResult(std::move(child), [this](const ActivityResult&) { requestUpdate(); });
 }
@@ -169,7 +160,6 @@ void SettingsListActivity::onBackButton() { onGoHome(); }
 
 void SettingsListActivity::drawChrome() {
   if (SETTINGS.uiTheme != CrossPointSettings::LYRA) {
-    GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_SETTINGS_TITLE),
-                   CROSSPOINT_VERSION);
+    GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_SETTINGS_TITLE));
   }
 }

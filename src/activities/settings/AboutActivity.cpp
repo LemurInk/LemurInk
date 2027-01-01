@@ -137,9 +137,9 @@ const char* touchControllerName(const BoardConfig::TouchController c) {
 }  // namespace
 
 AboutActivity::AboutActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-    : UiListActivity("About", renderer, mappedInput) {}
+    : UiListActivity("Firmware", renderer, mappedInput) {}
 
-const char* AboutActivity::headerTitle() const { return tr(STR_ABOUT); }
+const char* AboutActivity::headerTitle() const { return tr(STR_FIRMWARE); }
 
 void AboutActivity::onEnter() {
   UiListActivity::onEnter();

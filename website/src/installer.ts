@@ -187,7 +187,7 @@ write.onclick = async () => {
       progress.value = n
       if (n === 1) result.textContent = 'Verifying flash readback…'
     })
-    result.textContent = 'Readback verified. Restart the reader manually and compare the version in About.'
+    result.textContent = 'Readback verified. Restart the reader manually and compare the version under Settings → Firmware.'
   } catch (error) {
     result.textContent =
       'Installation interrupted. ' + String(error) + ' Follow the recovery guide before retrying.'

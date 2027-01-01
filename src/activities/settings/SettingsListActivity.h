@@ -11,7 +11,7 @@ class SettingsListActivity final : public UiListActivity {
   // Network after the Wi-Fi rows' silent restart.
   SettingsSection pendingSection;
 
-  std::array<freeink::ui::ListItem, SETTINGS_SECTION_COUNT + 3> rowItems_{};
+  std::array<freeink::ui::ListItem, SETTINGS_SECTION_COUNT + 4> rowItems_{};
 
   void rebuildRows();
   void openSection(SettingsSection section);

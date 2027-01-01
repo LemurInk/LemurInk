@@ -32,13 +32,13 @@ export const guide = {
     'Start with a data cable, a charged reader and a backup of your SD card. The installer needs a desktop browser with Web Serial on localhost or HTTPS. If Web Serial is unavailable, use the command line on macOS.',
     'In the project directory, run make backup to list USB ports. Use make backup PORT=/dev/cu.YOUR_PORT to read the flash twice. Keep both the dump and its SHA-256 file private.',
     'For a local test on a frontlit EEGOREAD A4, run ./build_a4.sh and then make website. Open Installation at the local address, choose Local BIN file and select build/PocketInk-A4.bin. Keep the matching JSON beside it. Reload the page after each build. The public site accepts only approved versions.',
-    'Compare the SHA-256 with the script output. Confirm your backup, connect the reader and review the app0 write. Stop on any mismatch. This cannot convert an incompatible stock reader. Keep the cable connected and the page open until readback succeeds. Restart manually and check About.',
+    'Compare the SHA-256 with the script output. Confirm your backup, connect the reader and review the app0 write. Stop on any mismatch. This cannot convert an incompatible stock reader. Keep the cable connected and the page open until readback succeeds. Restart manually and check Settings → Firmware.',
     'For approved A4 bench testing only, run make build-eego and make flash-eego PORT=/dev/cu.YOUR_PORT. The tool checks the existing bootloader, app0 selector, partitions and board tag before asking for confirmation. Stop if anything differs. Other profiles have no local write command.',
   ],
   'docs/recovery': [
     'Recovery after an interruption',
     'Keep the reader powered. Record the last message and the selected version. Close any serial monitor before reconnecting.',
-    'If the previous system boots, check About and copy your books. Otherwise use the manufacturer’s documented recovery mode and contact the project with your model, panel revision and error message. Never share your full backup.',
+    'If the previous system boots, check Settings → Firmware and copy your books. Otherwise use the manufacturer’s documented recovery mode and contact the project with your model, panel revision and error message. Never share your full backup.',
     'Do not erase the flash, change security settings or write a different board’s bootloader.',
   ],
   'docs/development': [
