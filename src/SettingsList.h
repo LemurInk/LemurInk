@@ -187,10 +187,9 @@ inline void setSleepScreenFromDisplayValue(const uint8_t displayValue) {
 }
 
 inline SettingInfo buildSleepScreenSetting() {
-  return SettingInfo::DynamicEnum(StrId::STR_SLEEP_SCREEN,
-                                  {StrId::STR_QUICK_RESUME, StrId::STR_COVER, StrId::STR_POCKETINK},
-                                  sleepScreenDisplayValue, setSleepScreenFromDisplayValue, "sleepScreen",
-                                  StrId::STR_CAT_DISPLAY);
+  return SettingInfo::DynamicEnum(
+      StrId::STR_SLEEP_SCREEN, {StrId::STR_QUICK_RESUME, StrId::STR_COVER, StrId::STR_POCKETINK},
+      sleepScreenDisplayValue, setSleepScreenFromDisplayValue, "sleepScreen", StrId::STR_CAT_DISPLAY);
 }
 
 inline std::vector<StrId> buildLongPressMenuValues() {
@@ -341,6 +340,8 @@ inline bool isHiddenOnDevice(const SettingInfo& s) {
     // Persisted on every button board, but only the X3/X4 renderer uses it.
     case StrId::STR_SUNLIGHT_FADING_FIX:
       return !CrossPointSettings::fadingFixSupported();
+    case StrId::STR_UI_THEME:
+      return true;
     case StrId::STR_NIGHT_MODE:
       return slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE);
 #if FREEINK_CAP_TOUCH
