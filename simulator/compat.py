@@ -26,6 +26,13 @@ old = "SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED)"
 if old in source:
     display.write_text(source.replace(old, "SDL_CreateRenderer(window, -1, 0)"))
 
+# A zero-timestamp capture follows every display, so the last pre-sleep frame is
+# deterministic. The existing after-wake promotion clears the schedule on reboot.
+old = "    event.handled = true;\n    saveRendererBmp(event.path);"
+new = "    if (event.atMs != 0) event.handled = true;\n    saveRendererBmp(event.path);"
+if old in source:
+    display.write_text(source.replace(old, new))
+
 # The X3 profile inherits X4 dimensions despite using the smaller framebuffer.
 board = header.with_name("BoardConfig.h")
 source = board.read_text()

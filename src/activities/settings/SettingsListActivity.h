@@ -16,7 +16,7 @@ class SettingsListActivity final : public UiListActivity {
   void rebuildRows();
   void openSection(SettingsSection section);
 
-  int listCount() const override { return static_cast<int>(rowItems_.size()); }
+  int listCount() const override;
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onBackButton() override;

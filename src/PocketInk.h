@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-#define POCKETINK_NAME "PocketInk"
+#define POCKETINK_NAME "Lemur.ink"
 
 namespace pocketink {
 inline void drawMark(const GfxRenderer& renderer) {

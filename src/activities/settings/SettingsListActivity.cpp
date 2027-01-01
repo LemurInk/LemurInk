@@ -39,7 +39,12 @@ constexpr Destination rows[] = {{StrId::STR_CAT_DISPLAY, &icon_smartphone_32, Se
                                 {StrId::STR_CAT_READER, &icon_book_open_32, SettingsSection::Reader},
                                 {StrId::STR_LIBRARY, &icon_library_32, SettingsSection::Library},
                                 {StrId::STR_BROWSE_FILES, &icon_folder_32}};
+constexpr int LYRA_ROW_COUNT = 7;
 }  // namespace
+
+int SettingsListActivity::listCount() const {
+  return SETTINGS.uiTheme == CrossPointSettings::LYRA ? LYRA_ROW_COUNT : static_cast<int>(rowItems_.size());
+}
 
 SettingsListActivity::SettingsListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                            const SettingsSection openSection)
@@ -106,7 +111,7 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
   props.labelText = screen.theme().bodyText;
   props.labelText.bold = true;
   props.rowInset = 24;
-  props.rowHeight = std::clamp((bottom - top) / 6, 54, 80);
+  props.rowHeight = std::clamp((bottom - top) / LYRA_ROW_COUNT, 54, 80);
   props.sidePadding = 12;
   props.textGap = 30;
   props.iconSize = 36;
@@ -142,7 +147,7 @@ void SettingsListActivity::activateIndex(const int index) {
 
 void SettingsListActivity::openSection(const SettingsSection section) {
   for (size_t i = 0; i < std::size(rows); ++i)
-    if (rows[i].section == section) nav.reset(i);
+    if (rows[i].section == section && i < static_cast<size_t>(listCount())) nav.reset(i);
   auto activity = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, section);
   if (!activity) {
     LOG_ERR("SETTINGS", "OOM: SettingsActivity");

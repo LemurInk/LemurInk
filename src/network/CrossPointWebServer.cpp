@@ -56,8 +56,8 @@
 #include "html/PluginsPageHtml.generated.h"
 #include "html/RunnerPageHtml.generated.h"
 #include "html/SettingsPageHtml.generated.h"
-#include "html/assets/crosspoint_iconSvg.generated.h"
 #include "html/assets/iconsSvg.generated.h"
+#include "html/assets/lemur_iconSvg.generated.h"
 #include "html/assets/webCss.generated.h"
 #include "html/js/epub_optimizerJs.generated.h"
 #include "html/js/jszip_minJs.generated.h"
@@ -253,10 +253,9 @@ class CrossPointWebServer::RouteHandler final : public RequestHandler {
         {"/assets/icons.svg", HTTP_GET,
          [](S& s) { sendStaticContent(s.server.get(), iconsSvg, sizeof(iconsSvg), iconsSvgETag, "image/svg+xml"); },
          nullptr},
-        {"/assets/crosspoint-icon.svg", HTTP_GET,
+        {"/assets/lemur-icon.svg", HTTP_GET,
          [](S& s) {
-           sendStaticContent(s.server.get(), crosspoint_iconSvg, sizeof(crosspoint_iconSvg), crosspoint_iconSvgETag,
-                             "image/svg+xml");
+           sendStaticContent(s.server.get(), lemur_iconSvg, sizeof(lemur_iconSvg), lemur_iconSvgETag, "image/svg+xml");
          },
          nullptr},
 

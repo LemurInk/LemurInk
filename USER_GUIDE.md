@@ -1,4 +1,4 @@
-> PocketInk is a development fork. This inherited CrossPoint manual describes upstream features. Check [PocketInk verification status](IMPLEMENTATION_STATUS.md) before relying on physical behavior.
+> Lemur.ink is a development fork. This inherited CrossPoint manual describes upstream features. Check [Lemur.ink verification status](IMPLEMENTATION_STATUS.md) before relying on physical behavior.
 
 # CrossPoint User Guide
 
@@ -113,7 +113,7 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 In the default Lyra theme, choose **Read** or tap the book cover to reopen the book shown on Home. Touch the action or use the direction keys and **Confirm**. **Library** opens the index and **Settings** opens the device controls. Tap **More** or hold **Confirm** to reach the other Home actions, including file transfers and any enabled catalogue or plugin shortcut. **Back** closes that menu.
 
-When the latest file is missing, restore the card or choose another title in Library. To add books, open **Settings → Import books**. A book with a halftone dot pattern stands in for missing cover art in Lyra.
+When the latest file is missing, restore the card or choose another title in Library. To add books, open **Settings → Import books**. In Lyra, a missing cover is replaced by the book title, a short light rule and a thin border.
 
 ### 3.2 Reading Mode
 
@@ -157,7 +157,7 @@ On a button-only device:
 
 On a touch device, tap tabs, books, and the Search icon directly. Tap the active tab again to reverse its sort direction. Swipe up or down to scroll. Long-press a book in the Recent view to open its options. Long-press a book in a Title or Author view to collapse to the group list, then tap a group to expand it. Swipe a row sideways to reveal a delete button. In Lyra, tap the heading to go back or hold it to rebuild the index. Other themes have a refresh icon in the header.
 
-The index is created automatically the first time the Library is opened, and it is rebuilt after books are added through file transfer. To pick up other file changes or updated metadata, choose **Refresh Library** from a Recent book's options. **Settings → Library → Refresh Library** does the same from any device, including when the Library shows no books. The **Use Book Metadata** setting controls whether the index reads titles and authors stored inside books.
+The index is created automatically the first time the Library is opened, and it is rebuilt after books are added through file transfer. To pick up other file changes or updated metadata, choose **Refresh Library** from a Recent book's options. On touch devices in Lyra, holding the Library heading rebuilds the index, including when the Library is empty. In other themes, **Settings → Library → Refresh Library** does the same. The **Use Book Metadata** setting controls whether the index reads titles and authors stored inside books.
 
 ### 3.5 File Transfer Screen
 
@@ -220,7 +220,7 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 
 ### 3.6 Settings
 
-Tap the heading to go back. Start with **Display**, **Controls**, **Sync**, **Import books**, **System**, **Connectivity** or **Firmware**. Scroll for **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. **Firmware** shows the PocketInk wordmark, installed software version and device information. On EEGO Reader A4, it also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.** Available controls depend on the hardware.
+Tap the heading to go back. Lyra starts with **Display**, **Controls**, **Sync**, **Import books**, **System**, **Connectivity** and **Firmware**. Other themes also offer **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. **Firmware** shows the Lemur.ink wordmark, installed software version and device information. On EEGO Reader A4, it also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.** Available controls depend on the hardware.
 
 Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), and firmware updates. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
@@ -230,7 +230,7 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   
   - "Quick resume" - Keep the last page visible with a moon icon on the edge of the screen. Waking up returns to the same page of the opened book.
   - "Cover" - Show the cover of the currently open book.
-  - "PocketInk" (default) - Show the date, current-book cover, title, author and reading progress, with a wake hint and no clock.
+  - "Lemur.ink" (default) - Show the date, current-book cover, title, author and reading progress, with a wake hint and no clock.
 - **Sleep Screen Cover Mode**: How to display the book cover when "Cover" is selected:
   
   - "Fit" (default) - Scale the image to fit centered on the screen, padding with white borders as necessary
@@ -360,7 +360,7 @@ Side buttons, and Taps and gestures where supported by the device. See the
 
 - **Time to Auto-Sleep** (**Settings → Display**): Set the duration of inactivity before the device automatically goes to sleep; options are 1, 3, 5, 10 (default), 15 or 30 minutes.
 
-- **Wi-Fi Networks**: Connect to Wi-Fi networks for file transfers. PocketInk Wi-Fi updates are disabled.
+- **Wi-Fi Networks**: Connect to Wi-Fi networks for file transfers. Lemur.ink Wi-Fi updates are disabled.
 
 - **Bluetooth Page Turner** (**Settings → Connectivity**): Enable Bluetooth, then open **Scan for Remotes** to connect a page turner. **Paired Remotes** lists saved remotes; selecting a row marked **Forget** removes it. Once connected, open **Map Buttons**, choose a page, chapter, Confirm, Back, reader menu, or clipping action, and press the remote button within 15 seconds. Release the button within 15 seconds: a hold of at least 0.7 seconds is mapped separately from its tap. If the remote never reports a release, learning waits 15 seconds and saves the press as a tap. Hold Confirm on an action, or long-press its row, to clear it. Back cancels learning or returns to the Bluetooth menu. Mapping is optional: without custom mappings, the default remote controls remain available. Each button gesture maps to one action; assigning it again replaces its previous action. Confirm and Back act like the device buttons while reading and in the reader list menu. Next/Previous Page navigate items while a reader menu is open and turn pages when it is closed. Bluetooth can also be toggled from the reader list menu or the toolbar’s **More** menu.
 
@@ -383,13 +383,13 @@ Right-to-left books (Hebrew, Arabic, Persian) mirror the grid and the page-turn 
 
 Older settings carry over when you update: your old tap page-turn choices become grid cells, and swipe choices become the swipe options. Swipe Up for the reader menu carries over too. The old "Menu: Off" choice is dropped, so the center cell opens the reader menu. Set that cell to None and another cell to Reader Menu to move it.
 
-- **Clear Reading Cache** (**Settings → Reader**): Clear the internal SD card cache.
+- **Clear Reading Cache** (other themes: **Settings → Reader**): Clear the internal SD card cache.
 
 - **Use book metadata**: Read the title and author stored inside each book when the Library index is rebuilt. When disabled or unavailable, the Library uses the filename.
 
-- **Refresh Library** (**Settings → Library**): Rescan the SD card for books while preserving the arrival history of books already in the index.
+- **Refresh Library** (other themes: **Settings → Library**): Rescan the SD card for books while preserving the arrival history of books already in the index. On touch devices in Lyra, hold the Library heading instead.
 
-- **Firmware updates** — PocketInk disables network updates. The upstream SD picker remains available. Do not select an unverified image. Review [installation and recovery requirements](FLASHING.md) first.
+- **Firmware updates** — Lemur.ink disables network updates. The upstream SD picker remains available. Do not select an unverified image. Review [installation and recovery requirements](FLASHING.md) first.
 
 - **Plugins** (**Settings → Connectivity**): Enable or disable SD-card plugins. Clean installs start disabled; upgrades with existing plugins are kept enabled automatically. Disabling plugins leaves all plugin files on the SD card but stops plugin discovery and execution until they are enabled again.
   - Enabling plugins immediately adds **Plugins** to the Home screen, even when no plugins are installed yet. Sideloaded SD-card plugins work without Plugin Hub.
@@ -441,7 +441,7 @@ For web-based Wi-Fi network management, see [Web Settings (Wi-Fi + OPDS)](#366-w
 While in **File Transfer** mode, the web settings page includes management cards for both **Wi-Fi Networks** and **OPDS Servers**.
 
 1. On device: open **File Transfer** and connect through **Join a Network** or **Create Hotspot**.
-2. In a browser, open `http://<device-ip>/settings` or `http://crosspoint.local`.
+2. In a browser, open `http://<device-ip>/settings` or `http://lemur.local/settings`.
 3. In **Wi-Fi Networks**, add, edit, or delete saved network entries (SSID + optional password).
 4. In **OPDS Servers**, add, edit, or delete OPDS catalogs.
 
@@ -610,8 +610,8 @@ The **Sleep Screen** setting controls what appears when the device goes to sleep
 | Mode                   | Behavior |
 | ---------------------- | -------- |
 | **Quick Resume**       | Keep the last page visible with a moon icon on the edge of the screen. Waking up returns directly to that page. |
-| **Cover**              | Show the cover of the currently open book. Falls back to the dark PocketInk logo if no book is open. |
-| **PocketInk** (default) | Show the date, current-book cover, title, author and reading progress, with a wake hint and no clock. If no book is available, the card prompts for the first book. |
+| **Cover**              | Show the cover of the currently open book. Falls back to the dark Lemur.ink logo if no book is open. |
+| **Lemur.ink** (default) | Show the date, current-book cover, title, author and reading progress, with a wake hint and no clock. If no book is available, the card prompts for the first book. |
 
 #### Cover settings
 
@@ -627,17 +627,17 @@ When using **Cover**, two additional settings apply:
 For book text, Noto Serif and OpenDyslexic are optional SD card fonts. Install `NotoSerif` to use
 the former built-in serif family. On upgrade, an existing Noto Serif selection
 uses `NotoSerif` if installed; otherwise, the reader switches to Noto Sans. After
-installing the family later, select it in **Settings → Reader → Font Family**.
+installing the family later, select it in the reader's **Text Settings → Font**.
 
 CrossPoint loads additional fonts from the SD card. Custom fonts can add Chinese, Japanese, Korean, and other scripts that the built-in reader fonts lack. If your device have external RAM, you can copy `.ttf`, `.otf`, and `.ttc` files directly. Otherwise, use `.cpfont` files made from those fonts. 
 
 There are three ways to install fonts:
 
-1. **Download from device (recommended):** Go to **Settings -> Reader -> Manage Fonts**, browse the available font families, and select one to download over Wi-Fi.
+1. **Download from device (themes with a Reader section):** Go to **Settings → Reader → Manage Fonts**, browse the available font families, and select one to download over Wi-Fi. In Lyra, use the web upload or manual copy below instead.
 2. **Upload via web interface:** While in **File Transfer** mode, open the web UI and use the **Fonts** tab to upload `.cpfont` files. If your device has external RAM, the Fonts tab also accepts `.ttf` and `.otf` files. Choose the folder that contains the font family's files; the picker selects folders, not single files. The Fonts tab does not accept `.ttc` files; on devices with external RAM, copy those to the SD card instead (see item 3).
 3. **Manual SD card copy:** Copy `.cpfont` families from the [crosspoint-fonts repository](https://github.com/crosspoint-reader/crosspoint-fonts) to `/.fonts/` or `/fonts/`. If your device have external RAM, you can also copy TTF/OTF/TTC files there without conversion.
 
-Once installed, custom fonts appear in **Settings → Reader → Font Family** alongside the built-in fonts.
+Once installed, custom fonts appear in the reader's **Text Settings → Font**.
 
 If the reader shows **Damaged font file**, a `.cpfont` file on the SD card is broken (for example, from an interrupted copy). The affected characters are drawn blank. Delete the font family's folder and install it again.
 
@@ -689,7 +689,7 @@ If the device sleeps or you close the book after following a link, the book reop
 
 ### Dictionary Lookup
 
-Words on the current page can be looked up in an offline StarDict dictionary stored on the SD card. Copy a dictionary to the `/dictionaries/` folder, select it in **Settings → Reader → Dictionary**, then start a lookup by choosing **Look Up** in the **[Reader Menu](#5-reader-menu)** (or by holding **Confirm**, if the **Menu long press** setting in **[Controls Settings](#363-controls)** is set to "Dictionary"). Use **Left/Right** to highlight a word and press **Confirm** to show its definition.
+Words on the current page can be looked up in an offline StarDict dictionary stored on the SD card. Copy a dictionary to the `/dictionaries/` folder. In themes with a Reader section, select it in **Settings → Reader → Dictionary**. Start a lookup by choosing **Look Up** in the **[Reader Menu](#5-reader-menu)** (or by holding **Confirm**, if the **Menu long press** setting in **[Controls Settings](#363-controls)** is set to "Dictionary"). Use **Left/Right** to highlight a word and press **Confirm** to show its definition.
 
 See [docs/dictionary.md](docs/dictionary.md) for supported formats, setup, and where to find dictionaries.
 
@@ -722,7 +722,7 @@ Available options include:
 
 - **Select Chapter** – Open the table of contents to jump to a specific chapter (see [Chapter Selection](#51-chapter-selection) below).
 - **Links and Footnotes** – Select an internal link on the current page. This option appears when the page contains links.
-- **Look Up** – Select a word on the current page and show its dictionary definition (see [docs/dictionary.md](docs/dictionary.md)). Requires a dictionary to be selected in **Settings → Reader → Dictionary**.
+- **Look Up** – Select a word on the current page and show its dictionary definition (see [docs/dictionary.md](docs/dictionary.md)). Requires a dictionary selected in **Settings → Reader → Dictionary** in a theme with a Reader section.
 - **Bluetooth Page Turner** – Toggle Bluetooth for the saved remote. This entry appears after pairing a remote in **Settings → Connectivity → Bluetooth Page Turner** and disappears if that selected remote is forgotten.
 - **Create Clipping** – Select a range of text on the current page and save it as a highlighted clipping.
 - **View Clippings** – Open this book's saved clippings *(shown after the first clipping is saved)*.
@@ -829,7 +829,7 @@ If the device is stuck in a bootloop, press and release the Reset button. Then, 
 
 If the affected book opens, select Delete Book Cache in the Reader Menu. This clears the cache for that book only and saves your current reading position again. Reopen the book from Home.
 
-If the book does not open or the problem continues, use Settings → Reader → Clear Reading Cache. This clears all saved reading positions, but keeps bookmarks and clippings. It does not reset device configuration or startup state.
+If the book does not open or the problem continues on a theme with a Reader section, use **Settings → Reader → Clear Reading Cache**. This clears all saved reading positions, but keeps bookmarks and clippings. It does not reset device configuration or startup state.
 
 If `settings.json` causes the problem, move only `/.crosspoint/settings.json` from the SD card to your computer. This resets device configuration to the defaults. If `state.json` causes the problem, move only `/.crosspoint/state.json` to your computer. This resets startup state, including which book CrossPoint opens on startup. Restart the device after you move the affected file.
 

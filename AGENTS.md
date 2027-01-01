@@ -2,7 +2,7 @@
 
 PocketInk is an independent fork of CrossPoint for FreeInk-based E-Ink readers. Target native Apple Silicon development with PlatformIO, C++20 and SDL2. Keep the constrained C3 and the S3 builds working. Start with [architecture](ARCHITECTURE.md) and [implementation status](IMPLEMENTATION_STATUS.md).
 
-- Work on develop or feature/*, fix/*, release/* and hotfix/* branches. Reserve main for reviewed stable work. Keep origin at git@github.com:PocketInk/PocketInk.git and upstream at https://github.com/crosspoint-reader/crosspoint-reader.git. Preserve ancestry, submodule pins and notices. Follow [upstream review](UPSTREAM_SYNC.md).
+- Work on develop or feature/*, fix/*, release/* and hotfix/* branches. Reserve main for reviewed stable work. Keep origin at git@github.com:LemurInk/LemurInk.git and upstream at https://github.com/crosspoint-reader/crosspoint-reader.git. Preserve ancestry, submodule pins and notices. Follow [upstream review](UPSTREAM_SYNC.md).
 - Configure with `make setup` and `make doctor`. Build A4 with `make build` and the distinct firmware environments with `make build-all`. Use `make sim` or a profile-specific command from [development](DEVELOPMENT.md). Keep generated artifacts and virtual cards private. The simulator and firmware share generated headers, so serialize builds per checkout.
 - Keep hardware in the HAL and SDK. Reuse reader, UI and storage code. Scope PocketInk changes to branding, tools, approved device definitions and update policy. Update the shared catalog and test evidence together.
 - Run `make test`, `make test-ui`, `make lint` and relevant device builds. Check the real image with scripts/firmware.py. Review generated screens before changing golden hashes.

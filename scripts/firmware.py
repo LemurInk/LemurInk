@@ -44,7 +44,7 @@ def checked_app(data, chip, board):
 
 def verify_image(data, d, version):
     require(checked_app(data, d["chip"], d["board"]) == len(data), "Unexpected trailing bytes")
-    require(b"PocketInk " + version.encode() + b"\0" in data, "Wrong PocketInk version")
+    require(b"Lemur.ink " + version.encode() + b"\0" in data, "Wrong Lemur.ink version")
 
 
 def check_layout(layout):
@@ -61,7 +61,7 @@ def inspect(d, env, version=None):
     root = Path(".pio/build") / env
     data = (root / "firmware.bin").read_bytes()
     if not version:
-        match = re.search(rb"PocketInk ([0-9.]+-dev-[^\0]+)\0", data)
+        match = re.search(rb"Lemur\.ink ([0-9.]+-dev-[^\0]+)\0", data)
         require(match, "Missing development version")
         version = match[1].decode()
     verify_image(data, d, version)
@@ -139,7 +139,7 @@ def release(tag):
             target = "gh_release" if env == "default" else env + "-gh_release"
             subprocess.run(["pio", "run", "--project-conf", temp.name, "-e", target], check=True)
             subprocess.run([sys.executable, "scripts/build_release_license.py", "--env", target,
-                            "--repository", "PocketInk/PocketInk", "--output", dest / f"LICENSE-{env}.txt"], check=True)
+                            "--repository", "LemurInk/LemurInk", "--output", dest / f"LICENSE-{env}.txt"], check=True)
             for d in selected:
                 if d["env"] == env:
                     package(d, target, dest, tag)

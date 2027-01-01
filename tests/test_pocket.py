@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+import convert_icon
 import firmware as fw
 import pocket
 import usb
@@ -20,6 +21,14 @@ class PocketTests(unittest.TestCase):
         for missing in ("git", "project Python environment", "cmake"):
             self.assertIn("Missing " + missing, result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+
+    def test_svg_transparency_is_white(self):
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "transparent.svg"
+            source.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2">'
+                              '<rect x="1" y="1" width="1" height="1" fill="#000"/></svg>')
+            image = convert_icon.load_image(str(source), 2, 2)
+            self.assertEqual(sorted(image.convert("L").getdata()), [0, 255, 255, 255])
 
     def test_profiles(self):
         ini = Path("platformio.ini").read_text()

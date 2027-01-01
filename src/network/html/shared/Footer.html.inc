@@ -1,8 +1,8 @@
 <footer class="site-footer">
   <div class="footer-inner">
     <div class="footer-main">
-      <div class="footer-brand"><a class="brand-link" href="/"><img class="brand-logo" src="/assets/crosspoint-icon.svg" alt="" width="28" height="28" />PocketInk</a><p>Read freely.</p></div>
-      <nav class="footer-project"><span class="footer-label">Project</span><a href="https://pocketink.net/" target="_blank" rel="noopener noreferrer">Website</a><a href="https://github.com/PocketInk/PocketInk" target="_blank" rel="noopener noreferrer">GitHub</a></nav>
+      <div class="footer-brand"><a class="brand-link" href="/"><img class="brand-logo" src="/assets/lemur-icon.svg" alt="" width="28" height="28" />Lemur.ink</a><p>Read freely.</p></div>
+      <nav class="footer-project"><span class="footer-label">Project</span><a href="https://lemur.ink/" target="_blank" rel="noopener noreferrer">Website</a><a href="https://github.com/LemurInk/LemurInk" target="_blank" rel="noopener noreferrer">GitHub</a></nav>
     </div>
     <div class="footer-bottom"><span>Based on CrossPoint Reader. Combined firmware distributed under GPLv3.</span><span>Built by the community, for the community.</span></div>
   </div>

@@ -1113,7 +1113,7 @@ void LibraryListActivity::remedy() {
 void LibraryListActivity::buildShelf(UiScreen& screen) {
   const auto a = Atelier::content(renderer, true);
   const int right = a.x + a.width, y = a.y;
-  const int tabY = Atelier::sectionHeader(renderer, a, headerTitle(), a.width - 116);
+  const int tabY = Atelier::sectionHeader(renderer, a, headerTitle(), a.width - 116, false, !offline && listCount());
   const int top = tabY + 68;
   const int midY = y + 38;
   screen.frame().hit({int16_t(a.x - 8), int16_t(y), int16_t(a.width - 104), int16_t(tabY - y)}, ACTION_BACK, 0,
@@ -1155,7 +1155,7 @@ void LibraryListActivity::buildShelf(UiScreen& screen) {
     const char* action = offline ? tr(STR_RETRY) : query.empty() ? tr(STR_BROWSE_FILES) : tr(STR_CLEAR_SEARCH);
     const int buttonY = bottom - 62;
     const int dotsHeight = std::min(128, buttonY - mid);
-    if (dotsHeight > 0) Atelier::sectionDots(renderer, Rect{a.x, buttonY - dotsHeight - 6, a.width, dotsHeight});
+    if (dotsHeight > 0) Atelier::sectionDots(renderer, Rect{a.x, buttonY - dotsHeight - 18, a.width, dotsHeight});
     Atelier::primaryButton(renderer, Rect{a.x, buttonY, a.width, 56}, action);
     hit(a.x, buttonY, a.width, 56, ACTION_BACK, 1);
     return;

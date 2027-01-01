@@ -213,8 +213,8 @@ void AboutActivity::buildScreen(UiScreen& screen) {
   auto margin = lyra ? safeAreaContentMargin(renderer) : fullWidthContentMargin();
   if (lyra) {
     const auto a = Atelier::content(renderer, true);
-    Atelier::wordmark(renderer, a.x, margin.top + 46, 232);
-    Atelier::sectionDots(renderer, Rect{a.x + 242, margin.top + 4, a.width - 242, 82});
+    Atelier::wordmark(renderer, a.x, margin.top + 46, 192);
+    Atelier::sectionDots(renderer, Rect{a.x + 242, margin.top + 26, a.width - 242, 52});
     margin.top += 100;
   }
   screen.setContentMarginFromScreen(margin);
@@ -228,6 +228,11 @@ void AboutActivity::buildScreen(UiScreen& screen) {
   props.count = ITEM_COUNT;
   props.action = ACTION_ROW;
   props.valueInset = 8;
+  if (lyra && renderer.getScreenWidth() < 552) {
+    props.sidePadding = 0;
+    props.textGap = 8;
+    props.valueInset = 0;
+  }
   props.labelText = screen.theme().smallText;
   props.labelText.maxLines = 1;
   syncListViewport(screen, props);

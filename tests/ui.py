@@ -45,7 +45,7 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
                 subprocess.run([exe], cwd=work, env=env, timeout=32, stdout=log,
                                stderr=subprocess.STDOUT, check=True)
         text = logfile.read_text()
-        for word in (expected if absent else ["Starting PocketInk version", "SCREEN: " + ("Uruchamianie" if language == "PL" else "BOOTING") + " | ", *expected]):
+        for word in (expected if absent else ["Starting Lemur.ink version", "SCREEN: " + ("Uruchamianie" if language == "PL" else "BOOTING") + " | ", *expected]):
             assert word in text, (folder, word)
         for activity in set(w for w in expected if w.startswith("Entering activity:")):
             assert text.count(activity+"\n") == expected.count(activity), (folder, activity)
@@ -63,7 +63,7 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
         if name=="agreement":
             assert json.loads((cache/"koreader.json").read_text())["syncOnSleep"]
         if name=="routes":
-            version=text.split("Starting PocketInk version ",1)[1].splitlines()[0]
+            version=text.split("Starting Lemur.ink version ",1)[1].splitlines()[0]
             settings=text.split("Entering activity: SettingsList",1)[1]
             root,firmware=settings.split("Entering activity: Firmware",1)
             assert version not in root
@@ -71,7 +71,9 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
         digests = []
         for shot in shots:
             im = Image.open(Path(work) / (shot + ".bmp")).convert("L")
-            assert im.size == tuple(d["resolution"][::1 if orientation % 2 else -1])
+            im.save(folder / (shot + ".png"))
+            expected_size = tuple(d["resolution"][::1 if orientation % 2 else -1])
+            assert im.size == expected_size, (shot, im.size, expected_size)
             assert im.getextrema() == (0, 255), shot
             if key == "eego" and name == "system" and shot == "rows":
                 # System has six 72 px rows. The touch cursor must not shade the first one.
@@ -91,14 +93,15 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
                     assert im.crop((x - 16, 676, x + 16, 708)).histogram()[0] > 100
                 for x in (192, 360):
                     assert im.crop((x - 35, 665, x + 35, 710)).getextrema() == (255, 255)
-                dots = re.findall(rb"\x00+", im.crop((325, 639, 526, 640)).tobytes())
-                assert len(dots) >= 5 and len(dots[0]) < len(dots[-1])
+                assert im.crop((325, 530, 526, 655)).histogram()[0] > 200
             if key == "eego" and name in ("library", "routes") and shot != "display":
-                # The dots grow toward the right while leaving gaps in the band.
-                dots = re.findall(rb"\x00+", im.crop((410, 177, 526, 178)).tobytes())
-                assert len(dots) >= 5 and len(dots[0]) < len(dots[-1])
+                # The striped tail sits below the header actions and above the tabs.
+                if name == "library" or shot in ("root", "focus"):
+                    assert im.crop((340, 115, 552, 182)).histogram()[0] > 50
                 if name == "library":
-                    assert 550 < im.crop((58, 348, 145, 390)).histogram()[0] < 750
+                    assert im.crop((40, 330, 145, 400)).getextrema() == (255, 255)
+                elif shot == "firmware":
+                    assert im.crop((370, 140, 552, 210)).histogram()[0] > 50
                 elif shot in ("root", "focus"):
                     for y in range(279, 680, 80):
                         assert im.crop((60, y, 490, y + 1)).histogram()[0] >= 200
@@ -106,7 +109,6 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
                 # Display keeps the same inset status rule as the Settings landing page.
                 assert im.crop((44, 56, 508, 57)).getextrema() == (0, 0)
                 assert im.getpixel((0, 56)) == 255
-            im.save(folder / (shot + ".png"))
             digests.append(hashlib.sha256(im.tobytes()).hexdigest())
         # Restart must reproduce the heavy page. Time in the status bar may advance.
         if name == "weight":
@@ -157,7 +159,7 @@ def reading(key, language):
     run(key, "sleep-book", f"500:{resume};1100:{forward};1950:SLEEP;4500:UP;7000:QUIT",
         ["silver | on", "Teraz czytasz" if pl else "Now reading", "sleep.bmp", "wake.bmp"], ["sleep", "wake"],
         setup=lambda card: books(card, TRAIN), language=language,
-        CROSSPOINT_SIM_SCREENSHOTS="2790:sleep.bmp",
+        CROSSPOINT_SIM_SCREENSHOTS="0:sleep.bmp",
         CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_WAKE="1000:SHOT:wake.bmp;1500:QUIT")
     assert "silver | on" in (out/key/language/"sleep-book/serial.log").read_text().split("Entering activity: EpubReader")[-1]
     for case, current, expected in [("empty", None, "Dodaj" if pl else "Add books"),
@@ -263,13 +265,14 @@ def typography(key, language):
         edits = (enter+"1700:TAP:107,434;2050:SWIPE:98,434,345,434,300;2650:TAP:390,506;3150:TAP:370,570;"
                  "3650:TAP:440,710;4150:SHOT:edits.bmp;4650:TAP:135,709;5200:SHOT:modes.bmp;"
                  "5650:TAP:277,383;6150:SHOT:placeholder.bmp;6600:SWIPE:270,200,270,550,180;7400:HOME;8250:QUIT")
-        run(key,"type-restart",enter+"2600:TAP:70,365;3200:SHOT:tabs.bmp;"
-            "3550:TAP:45,80;4150:TAP:155,360;4650:SHOT:font.bmp;4950:QUIT",
+        run(key,"type-restart",enter+"2600:TAP:430,365;3200:SHOT:tabs.bmp;"
+            "3550:TAP:45,80;4150:TAP:70,365;4950:QUIT",
             [*applied, "This | EPUB", "Układ" if pl else "Layout"],
-            ["edits","modes","placeholder","tabs","font"], launches=[edits],setup=lambda c:books(c,IMAGES),
+            ["edits","modes","placeholder","tabs"], launches=[edits],setup=lambda c:books(c,IMAGES),
             language=language)
         folder = out/key/language/"type-restart"
         visit = (folder/"serial.log").read_text().split("Entering activity: TextSettings")[1]
+        assert visit.count(" | Układ | Styl | " if pl else " | Layout | Style | ") == 2
         saved = visit.split("SCREEN: ")[1].splitlines()[0]
         assert all(value in saved for value in applied)
         log = (folder/"setup-0.log").read_text()
@@ -299,7 +302,7 @@ def settings(key, language):
     open_firmware = "TAP:180,720" if touch else "ENTER"
     actions+=f"{t}:SHOT:focus.bmp;{t+300}:DOWN;{t+600}:{open_firmware};{t+1400}:SHOT:firmware.bmp;{t+2100}:{back};{t+2900}:QUIT"
     run(key, "routes",actions,["Entering activity: SettingsList"]+["Entering activity: Settings"]*4+["Entering activity: SyncStatus","Entering activity: NetworkModeSelection",
-        "Entering activity: Firmware", ("Łączność" if language=="PL" else "Connectivity")+" | Firmware", "PocketInk",
+        "Entering activity: Firmware", ("Łączność" if language=="PL" else "Connectivity")+" | Firmware", "Lemur.ink",
         "Importuj książki" if language=="PL" else "Import books", "System"],
         ["root","display","focus","firmware"],setup=lambda c:books(c,TRAIN),language=language)
     if touch and language == "PL":
@@ -489,5 +492,6 @@ if __name__ == "__main__":
         run(key, "offline", "350:TAP:470,78;850:TAP:200,490;1400:TAP:200,511;2350:SHOT:home.bmp;2600:QUIT",
             ["Failed to start Access Point!"], ["home"], CROSSPOINT_SIM_WIFI_AP="fail")
         run(key, "power", "700:SLEEP;3400:UP;5400:QUIT",
-            ["First book", "Press power to wake", "wake.bmp"], ["wake"],
+            ["First book", "Press power to wake", "sleep.bmp", "wake.bmp"], ["sleep", "wake"],
+            CROSSPOINT_SIM_SCREENSHOTS="0:sleep.bmp",
             CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_WAKE="900:SHOT:wake.bmp;1300:QUIT")

@@ -118,14 +118,13 @@ void releaseSdFontCachesForDecode(const GfxRenderer& renderer) {
   }
 }
 
-constexpr StrId POCKETINK_WEEKDAYS[] = {StrId::STR_WEEKDAY_MONDAY, StrId::STR_WEEKDAY_TUESDAY,
-                                        StrId::STR_WEEKDAY_WEDNESDAY, StrId::STR_WEEKDAY_THURSDAY,
-                                        StrId::STR_WEEKDAY_FRIDAY, StrId::STR_WEEKDAY_SATURDAY,
-                                        StrId::STR_WEEKDAY_SUNDAY};
-constexpr StrId POCKETINK_MONTHS[] = {
-    StrId::STR_MONTH_JANUARY, StrId::STR_MONTH_FEBRUARY, StrId::STR_MONTH_MARCH, StrId::STR_MONTH_APRIL,
-    StrId::STR_MONTH_MAY, StrId::STR_MONTH_JUNE, StrId::STR_MONTH_JULY, StrId::STR_MONTH_AUGUST,
-    StrId::STR_MONTH_SEPTEMBER, StrId::STR_MONTH_OCTOBER, StrId::STR_MONTH_NOVEMBER, StrId::STR_MONTH_DECEMBER};
+constexpr StrId POCKETINK_WEEKDAYS[] = {
+    StrId::STR_WEEKDAY_MONDAY, StrId::STR_WEEKDAY_TUESDAY,  StrId::STR_WEEKDAY_WEDNESDAY, StrId::STR_WEEKDAY_THURSDAY,
+    StrId::STR_WEEKDAY_FRIDAY, StrId::STR_WEEKDAY_SATURDAY, StrId::STR_WEEKDAY_SUNDAY};
+constexpr StrId POCKETINK_MONTHS[] = {StrId::STR_MONTH_JANUARY, StrId::STR_MONTH_FEBRUARY, StrId::STR_MONTH_MARCH,
+                                      StrId::STR_MONTH_APRIL,   StrId::STR_MONTH_MAY,      StrId::STR_MONTH_JUNE,
+                                      StrId::STR_MONTH_JULY,    StrId::STR_MONTH_AUGUST,   StrId::STR_MONTH_SEPTEMBER,
+                                      StrId::STR_MONTH_OCTOBER, StrId::STR_MONTH_NOVEMBER, StrId::STR_MONTH_DECEMBER};
 constexpr int POCKETINK_COVER_HEIGHT = 160;
 
 struct PocketInkSleepBook {
@@ -136,55 +135,36 @@ struct PocketInkSleepBook {
   bool present = false;
 };
 
-void drawPocketInkWaves(const GfxRenderer& renderer, const int left, const int right, const int top,
-                        const int bottom) {
-  const int width = right - left;
-  if (width <= 0 || bottom <= top) return;
-  constexpr float TAU = 6.28318530717958647692f;
-  const int height = bottom - top;
-  for (int x = left; x < right; ++x) {
-    const float t = static_cast<float>(x - left) / width;
-    const int lightY = top + height * 30 / 100 + static_cast<int>(std::sin(t * TAU) * 12.0f +
-                                                                  std::sin(t * 2.5f * TAU) * 5.0f);
-    renderer.fillRectDither(x, lightY, 1, bottom - lightY, Color::LightGray);
-    const int darkY = top + height * 58 / 100 + static_cast<int>(std::sin(t * TAU + 1.1f) * 13.0f);
-    renderer.fillRectDither(x, darkY, 1, bottom - darkY, Color::DarkGray);
-  }
-}
-
 void drawPocketInkSleepContent(const GfxRenderer& renderer, const PocketInkSleepBook& book, const std::tm* date) {
   int safeTop, safeRight, safeBottom, safeLeft;
   renderer.getOrientedViewableTRBL(&safeTop, &safeRight, &safeBottom, &safeLeft);
   const int pageWidth = renderer.getScreenWidth();
   const int pageHeight = renderer.getScreenHeight();
-  const int left = std::max(24, safeLeft + 16);
-  const int right = pageWidth - std::max(24, safeRight + 16);
-  const int top = std::max(24, safeTop + 16);
+  const int left = std::max(40, safeLeft + 16);
+  const int right = pageWidth - std::max(40, safeRight + 16);
+  const int top = std::max(40, safeTop + 16);
   const int width = right - left;
-  const int cardTop = pageHeight * 54 / 100;
+  const int cardTop = pageHeight * 53 / 100;
   const int cardHeight = 200;
 
-  const int sun = std::min(82, width / 4);
-  renderer.fillRoundedRect(right - sun - 18, top + 116, sun, sun, sun / 2, Color::LightGray);
-  drawPocketInkWaves(renderer, left, right, top + 122, top + 222);
-  drawPocketInkWaves(renderer, 0, pageWidth, cardTop + cardHeight + 24, pageHeight - 80);
-
-  renderer.drawText(UI_12_FONT_ID, left, top, tr(STR_POCKETINK), true, EpdFontFamily::BOLD);
-  renderer.fillRect(left, top + 52, 26, 2);
+  Atelier::wordmark(renderer, left, top + 24, 150);
+  renderer.fillRect(left, top + 62, 26, 2);
+  const int lemurWidth = std::min(280, width * 3 / 5);
+  Atelier::sleepingLemur(renderer, Rect{right - lemurWidth, top + 112, lemurWidth, lemurWidth * 150 / 280});
   if (date) {
-    renderer.drawText(UI_12_FONT_ID, left, top + 82, I18N.get(POCKETINK_WEEKDAYS[(date->tm_wday + 6) % 7]));
+    renderer.drawText(UI_12_FONT_ID, left, top + 106, I18N.get(POCKETINK_WEEKDAYS[(date->tm_wday + 6) % 7]));
     char day[3];
     snprintf(day, sizeof(day), "%d", date->tm_mday);
     int x = left;
     for (const char* digit = day; *digit; ++digit) {
       x += renderer.drawScaledCodepoint(ATELIER_TITLE_FONT_ID, static_cast<uint32_t>(*digit), EpdFontFamily::REGULAR, x,
-                                        top + 224, 4 * 256);
+                                        top + 196, 4 * 256);
     }
     char monthYear[64];
     snprintf(monthYear, sizeof(monthYear), "%s %d", I18N.get(POCKETINK_MONTHS[date->tm_mon]), date->tm_year + 1900);
-    renderer.drawText(UI_12_FONT_ID, left, top + 268, monthYear);
+    renderer.drawText(UI_12_FONT_ID, left, top + 242, monthYear);
   } else {
-    renderer.drawText(UI_12_FONT_ID, left, top + 268, tr(STR_NOT_SET));
+    renderer.drawText(UI_12_FONT_ID, left, top + 242, tr(STR_NOT_SET));
   }
 
   renderer.fillRoundedRect(left, cardTop, width, cardHeight, 12, Color::White);
@@ -196,7 +176,8 @@ void drawPocketInkSleepContent(const GfxRenderer& renderer, const PocketInkSleep
                  book.present ? book.title.c_str() : nullptr);
   const int textX = coverX + coverWidth + 20;
   const int textWidth = left + width - 16 - textX;
-  if (book.present) renderer.drawText(SMALL_FONT_ID, textX, cardTop + 18, tr(STR_NOW_READING), true, EpdFontFamily::BOLD);
+  if (book.present)
+    renderer.drawText(SMALL_FONT_ID, textX, cardTop + 18, tr(STR_NOW_READING), true, EpdFontFamily::BOLD);
   const char* title = book.present ? book.title.c_str() : tr(STR_FIRST_BOOK);
   renderer.drawText(UI_12_FONT_ID, textX, cardTop + 56,
                     renderer.truncatedText(UI_12_FONT_ID, title, textWidth, EpdFontFamily::BOLD).c_str(), true,
@@ -356,8 +337,8 @@ void SleepActivity::renderBitmapSleepScreen(const Bitmap& bitmap) const {
   renderBlankSleepScreen();
   renderer.clearScreen();
 
-  const bool hasGreyscale =
-      bitmap.hasGreyscale() && SETTINGS.sleepScreenCoverFilter == CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::NO_FILTER;
+  const bool hasGreyscale = bitmap.hasGreyscale() &&
+                            SETTINGS.sleepScreenCoverFilter == CrossPointSettings::SLEEP_SCREEN_COVER_FILTER::NO_FILTER;
 
 #if CROSSPOINT_GRAY_UI
   // A plain, unfiltered cover that has real gray data goes up in the panel's

@@ -2,8 +2,7 @@ import os
 import io
 import sys
 
-threshold = 128
-USAGE = 'Usage: python scripts/convert_icon.py input.png|input.svg output_name width height'
+USAGE = 'Usage: python scripts/convert_icon.py input.png|input.svg output_name width height [threshold]'
 
 def svg_to_png_bytes(svg_path, width, height):
     import cairosvg
@@ -24,15 +23,15 @@ def load_image(path, width, height):
         img = Image.open(path)
         img = img.convert('RGBA')
         img = img.resize((width, height), Image.LANCZOS)
-        # Flatten alpha: paste on white background
-        background = Image.new('RGBA', img.size, (255, 255, 255, 255))
-        background.paste(img, mask=img.split()[3])
-        img = background
+    # Flatten alpha: paste on white background
+    background = Image.new('RGBA', img.size, (255, 255, 255, 255))
+    background.paste(img, mask=img.split()[3])
+    img = background
     # Rotate 90 degrees counterclockwise
     img = img.rotate(90, expand=True)
     return img
 
-def image_to_c_array(img, array_name):
+def image_to_c_array(img, array_name, threshold):
     # Convert to grayscale, then threshold to get white=1, black=0
     # Convert to grayscale
     img = img.convert('L')
@@ -54,9 +53,11 @@ def image_to_c_array(img, array_name):
     c += f'// size: {width}x{height}\n'
     c += f'static const uint8_t {array_name}[] = {{\n    '
     for i, v in enumerate(packed):
-        c += f'0x{v:02X}, '
+        c += f'0x{v:02X},'
         if (i + 1) % 16 == 0:
             c += '\n    '
+        else:
+            c += ' '
     c = c.rstrip(', \n') + '\n};\n'
     return c
 
@@ -64,14 +65,15 @@ def main():
     if any(arg in ('-h', '--help') for arg in sys.argv[1:]):
         print(USAGE)
         sys.exit(0)
-    if len(sys.argv) != 5:
+    if len(sys.argv) not in (5, 6):
         print(USAGE)
         sys.exit(1)
     input_path, output_name, width, height = sys.argv[1:5]
     array_name = output_name.capitalize() + 'Icon'
     width, height = int(width), int(height)
+    threshold = int(sys.argv[5]) if len(sys.argv) == 6 else 128
     img = load_image(input_path, width, height)
-    c_array = image_to_c_array(img, array_name)
+    c_array = image_to_c_array(img, array_name, threshold)
 
     # Always save to src/components/icons/[output_name].h relative to project root
     project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

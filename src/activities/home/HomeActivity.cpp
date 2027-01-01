@@ -822,7 +822,7 @@ void HomeActivity::drawPrimary() {
 
     const int textWidth = std::min(a.width, std::max(titleWidth, authorWidth));
     const int dotsLeft = a.x + std::max({a.width / 2, artWidth + 8, textWidth + 10});
-    const int dotsBottom = bottom - 14;
+    const int dotsBottom = bottom - 42;
     const int dotsTop = std::max(bottom - 172, mid + 72);
     if (right - dotsLeft >= a.width / 4) {
       Atelier::sectionDots(renderer, Rect{dotsLeft, dotsTop, right - dotsLeft, dotsBottom - dotsTop});

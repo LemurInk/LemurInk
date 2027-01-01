@@ -20,7 +20,7 @@ Keep these sources and this license file available with the firmware downloads.
 
 To build the same source revision:
 
-1. Clone the repository with `git clone --recursive https://github.com/PocketInk/PocketInk.git`.
+1. Clone the repository with `git clone --recursive https://github.com/LemurInk/LemurInk.git`.
 2. Select the release tag with `git checkout <release-tag>`.
 3. Download the matching SDK with `git submodule update --init --recursive`.
 4. Follow `DEVELOPMENT.md` for the build tools.
@@ -71,7 +71,7 @@ Keep these questions separate from the notice changes.
 
 ## Release files
 
-Run `python3 scripts/build_release_license.py --repository PocketInk/PocketInk --env <environment> --output <path>` after the firmware build.
+Run `python3 scripts/build_release_license.py --repository LemurInk/LemurInk --env <environment> --output <path>` after the firmware build.
 The script reads the installed dependency notices and writes the notices for one environment.
 It does not download packages or create another source archive.
 

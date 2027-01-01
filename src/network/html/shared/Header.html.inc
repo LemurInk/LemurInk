@@ -4,11 +4,11 @@
       <a class="brand-link" href="/"
         ><img
           class="brand-logo"
-          src="/assets/crosspoint-icon.svg"
+          src="/assets/lemur-icon.svg"
           alt=""
           width="32"
           height="32"
-        />PocketInk</a
+        />Lemur.ink</a
       >
     </h1>
     <nav class="nav-links desktop-nav">

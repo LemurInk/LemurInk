@@ -123,7 +123,8 @@ Rect content(const GfxRenderer& renderer, bool hints = false);
 void status(const GfxRenderer& renderer, const char* chapter = nullptr, bool reading = false, bool hints = false);
 void header(const GfxRenderer& renderer, const char* title, bool touch, const char* subtitle = nullptr,
             int height = 50);
-int sectionHeader(const GfxRenderer& renderer, Rect area, const char* title, int titleWidth, bool back = false);
+int sectionHeader(const GfxRenderer& renderer, Rect area, const char* title, int titleWidth, bool back = false,
+                  bool tail = true);
 void footerDots(const GfxRenderer& renderer);
 constexpr int ACTION_HEIGHT = 100;
 int homeCoverHeight(const GfxRenderer& renderer);
@@ -132,6 +133,8 @@ Rect syncNotice(const GfxRenderer& renderer, const char* heading, const char* de
 void choiceButton(const GfxRenderer& renderer, Rect area, const char* label, bool filled);
 void primaryButton(const GfxRenderer& renderer, Rect area, const char* label);
 void wordmark(const GfxRenderer& renderer, int x, int center, int width);
+void sleepingLemur(const GfxRenderer& renderer, Rect area);
+// Legacy name for the shared striped-tail band.
 void sectionDots(const GfxRenderer& renderer, Rect area);
 enum class Splash { Boot, Sleep, NoCard };
 void splash(const GfxRenderer& renderer, Splash kind, const char* message);

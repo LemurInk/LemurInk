@@ -441,24 +441,17 @@ void TextSettingsActivity::activateRow(int row) {
     case Tab::Overview: {
       switch (OVERVIEW_IDS[row]) {
         case StrId::STR_FONT:
+          onTabAction(static_cast<int>(Tab::Family));
+          break;
         case StrId::STR_SIZE: {
-          const bool family = row == 0;
           std::vector<std::string> options;
-          options.reserve(family ? fonts_.size() : sizes_.size());
-          if (family) {
-            for (const auto& font : fonts_) options.push_back(font.name);
-          } else {
-            for (const auto& size : sizes_) options.push_back(size.name);
-          }
-          optionPopup_.show(OVERVIEW_IDS[row], std::move(options), family ? currentFamilyIndex_ : currentSizeIndex_,
-                            [this, family](int index) {
-                              if (index < 0 || index == (family ? currentFamilyIndex_ : currentSizeIndex_)) return;
-                              if (family)
-                                applyFamily(index);
-                              else
-                                applySize(index);
-                              SETTINGS.saveToFile();
-                            });
+          options.reserve(sizes_.size());
+          for (const auto& size : sizes_) options.push_back(size.name);
+          optionPopup_.show(StrId::STR_SIZE, std::move(options), currentSizeIndex_, [this](int index) {
+            if (index < 0 || index == currentSizeIndex_) return;
+            applySize(index);
+            SETTINGS.saveToFile();
+          });
           requestUpdate();
           break;
         }
@@ -793,12 +786,11 @@ void TextSettingsActivity::buildOverview(UiScreen& screen) {
   target.fill(badge, gray, 10);
   if (!mappedInput.hasTouch() && ringPos() == 0) target.stroke(badge, black, 2, 10);
   target.text(badge, tr(STR_TEXT_OVERVIEW), center);
-  screen.frame().hit(fui::makeRect(x, first.y, 54, rowH), ACTION_TAB, static_cast<int>(Tab::Family), fui::InputTouch);
   target.text(fui::makeRect(x + 62, first.y, w / 2 - 68, rowH), tr(STR_FONT), label);
   target.text(fui::makeRect(mid, first.y, w / 2 - 30, rowH), fonts_[currentFamilyIndex_].name.c_str(), right);
   renderer.drawLine(body.right() - 17, cy - 8, body.right() - 9, cy, 3, true);
   renderer.drawLine(body.right() - 9, cy, body.right() - 17, cy + 8, 3, true);
-  screen.frame().hit(fui::makeRect(x + 54, first.y, w - 54, rowH), ACTION_ROW, 0, fui::InputTouch);
+  screen.frame().hit(first, ACTION_ROW, 0, fui::InputTouch);
 
   const auto slider = [&](int index, const char* name, const char* value, int level, int last, SheetAction action) {
     const auto band = row(index);

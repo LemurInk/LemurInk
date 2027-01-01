@@ -25,6 +25,9 @@
 #include "components/icons/cover.h"
 #include "components/icons/folder.h"
 #include "components/icons/hotspot.h"
+#include "components/icons/lemur_sleep.h"
+#include "components/icons/lemur_tail.h"
+#include "components/icons/lemur_tail_base.h"
 #include "components/icons/library.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/pocketink_wordmark.h"
@@ -69,6 +72,29 @@ const uint8_t* iconForName(UIIcon icon) {
       return BlocksIcon;
     default:
       return nullptr;
+  }
+}
+
+// convert_icon.py packs bitmaps rotated 90° CCW; scale them without temporary buffers.
+void drawScaledIcon(const GfxRenderer& r, const uint8_t* bitmap, int sourceWidth, int sourceHeight, Rect area,
+                    Color color) {
+  if (area.width <= 0 || area.height <= 0) return;
+  const int sourceRowBytes = (sourceHeight + 7) / 8;
+  const auto ink = [&](int x, int y) {
+    const int sourceX = (2 * x + 1) * sourceWidth / (2 * area.width);
+    const int sourceY = (2 * y + 1) * sourceHeight / (2 * area.height);
+    return !(bitmap[(sourceWidth - 1 - sourceX) * sourceRowBytes + sourceY / 8] & (0x80 >> (sourceY % 8)));
+  };
+  for (int y = 0; y < area.height; ++y) {
+    int start = -1;
+    for (int x = 0; x <= area.width; ++x) {
+      const bool plot = x < area.width && ink(x, y);
+      if (plot && start < 0) start = x;
+      if (!plot && start >= 0) {
+        r.fillRectDither(area.x + start, area.y + y, x - start, 1, color);
+        start = -1;
+      }
+    }
   }
 }
 }  // namespace
@@ -453,40 +479,32 @@ void header(const GfxRenderer& r, const char* title, bool touch, const char* sub
 
 void wordmark(const GfxRenderer& r, int x, int center, int width) {
   const int height = width * 80 / 312;
-  for (int col = 0; col < width; ++col) {
-    const auto* bits = Pocketink_wordmarkIcon + (311 - (2 * col + 1) * 156 / width) * 10;
-    for (int row = 0; row < height; ++row) {
-      const int y = (2 * row + 1) * 40 / height;
-      if (!(bits[y / 8] & (0x80 >> (y % 8)))) r.drawPixel(x + col, center - height / 2 + row);
-    }
-  }
+  drawScaledIcon(r, Pocketink_wordmarkIcon, 312, 80, Rect{x, center - height / 2, width, height}, Color::Black);
 }
+
+void sleepingLemur(const GfxRenderer& r, Rect a) { drawScaledIcon(r, Lemur_sleepIcon, 280, 150, a, Color::Black); }
 
 void sectionDots(const GfxRenderer& r, Rect a) {
-  const int spacing = std::clamp(r.getScreenWidth() / 42, 8, 14);
-  const int maxRadius = (spacing - 3) / 2;
-  const int width = std::min(a.width, a.height * 5 / 3);
-  const int right = a.x + a.width - 1;
-  const int bottom = a.y + a.height - 1;
-  // Use normalized distances so the dots fade along an ellipse in any band.
-  for (int dy = spacing / 2; dy + spacing / 2 < a.height; dy += spacing) {
-    const int y = dy * 100 / a.height;
-    for (int dx = spacing / 2; dx + spacing / 2 < width; dx += spacing) {
-      const int x = dx * 100 / width;
-      const int strength = 10000 - x * x - y * y;
-      if (strength <= 0) break;
-      const int radius = 1 + ((maxRadius - 1) * strength + 5000) / 10000;
-      r.fillRoundedRect(right - dx - radius, bottom - dy - radius, 2 * radius + 1, 2 * radius + 1, radius,
-                        Color::Black);
-    }
-  }
+  constexpr int sourceWidth = 222;
+  constexpr int sourceHeight = 82;
+  const int width = std::min({a.width, a.height * sourceWidth / sourceHeight, sourceWidth});
+  if (width <= 0) return;
+  const int height = width * sourceHeight / sourceWidth;
+  int safeTop, safeRight, safeBottom, safeLeft;
+  r.getOrientedViewableTRBL(&safeTop, &safeRight, &safeBottom, &safeLeft);
+  const int right = std::min(r.getScreenWidth() - safeRight, a.x + a.width + 28);
+  const Rect tail{right - width, a.y + a.height - height, width, height};
+  drawScaledIcon(r, Lemur_tail_baseIcon, sourceWidth, sourceHeight, tail, Color::LightGray);
+  drawScaledIcon(r, Lemur_tailIcon, sourceWidth, sourceHeight, tail, Color::DarkGray);
 }
 
-int sectionHeader(const GfxRenderer& r, Rect a, const char* title, int titleWidth, bool back) {
+int sectionHeader(const GfxRenderer& r, Rect a, const char* title, int titleWidth, bool back, bool tail) {
   status(r, nullptr, false, true);
   const int height = a.height < 580 ? 102 : 128;
-  const int dotsTop = a.height < 580 ? 84 : 58;
-  sectionDots(r, Rect{a.x + a.width / 2, a.y + dotsTop, a.width - a.width / 2, height - dotsTop - 2});
+  const int dotsTop = a.height < 580 ? 84 : 62;
+  const int bottomPadding = a.height < 580 ? 2 : 14;
+  if (tail)
+    sectionDots(r, Rect{a.x + a.width / 2, a.y + dotsTop, a.width - a.width / 2, height - dotsTop - bottomPadding});
   int font = headingFont(r, title);
   const int y = a.y + (height - 102) / 2;
   const int inset = back && gpio.hasTouch() ? 42 : 0;
@@ -625,16 +643,16 @@ void cover(const GfxRenderer& r, Rect a, const std::string& thumbnail, const cha
   }
   if (title) {
     r.fillRect(a.x, a.y, a.width, a.height, false);
-    const int d = std::min(a.width, a.height) * 2 / 5;
-    r.fillRoundedRect(a.x + (a.width - d) / 2, a.y + a.height / 2 - d / 3, d, d, d / 2, Color::LightGray);
-    sectionDots(r, Rect{a.x, a.y + a.height / 2, a.width, a.height - a.height / 2});
     r.drawRoundedRect(a.x, a.y, a.width, a.height, 1, 3, true);
     const bool large = a.width >= 190;
     const int font = large                                            ? headingFont(r, title)
                      : headingFont(r, title) == ATELIER_SERIF_FONT_ID ? ATELIER_CAPTION_FONT_ID
                                                                       : SMALL_FONT_ID;
     const int inset = large ? 14 : 5;
-    shelfTitle(r, Rect{a.x + inset, a.y + inset, a.width - 2 * inset, large ? 45 : 21}, title, font);
+    const int titleBottom =
+        shelfTitle(r, Rect{a.x + inset, a.y + inset, a.width - 2 * inset, large ? 45 : 21}, title, font);
+    r.fillRectDither(a.x + inset, std::min(a.y + a.height - 10, titleBottom + (large ? 12 : 6)), large ? 38 : 22, 2,
+                     Color::LightGray);
     return;
   }
   r.fillRectDither(a.x, a.y, a.width, a.height, Color::LightGray);
