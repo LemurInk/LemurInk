@@ -169,6 +169,30 @@ inline SettingInfo buildDictionarySetting(const std::vector<DictionaryEntry>& di
   return s;
 }
 
+inline uint8_t sleepScreenDisplayValue() {
+  switch (SETTINGS.sleepScreen) {
+    case CrossPointSettings::QUICK_RESUME:
+      return 0;
+    case CrossPointSettings::COVER:
+      return 1;
+    default:
+      return 2;
+  }
+}
+
+inline void setSleepScreenFromDisplayValue(const uint8_t displayValue) {
+  static constexpr uint8_t MODES[] = {CrossPointSettings::QUICK_RESUME, CrossPointSettings::COVER,
+                                      CrossPointSettings::POCKETINK};
+  SETTINGS.sleepScreen = displayValue < std::size(MODES) ? MODES[displayValue] : CrossPointSettings::POCKETINK;
+}
+
+inline SettingInfo buildSleepScreenSetting() {
+  return SettingInfo::DynamicEnum(StrId::STR_SLEEP_SCREEN,
+                                  {StrId::STR_QUICK_RESUME, StrId::STR_COVER, StrId::STR_POCKETINK},
+                                  sleepScreenDisplayValue, setSleepScreenFromDisplayValue, "sleepScreen",
+                                  StrId::STR_CAT_DISPLAY);
+}
+
 inline std::vector<StrId> buildLongPressMenuValues() {
   std::vector<StrId> values = {StrId::STR_KOSYNC, StrId::STR_DISABLED, StrId::STR_BOOKMARK_OPTION,
                                StrId::STR_DICTIONARY};

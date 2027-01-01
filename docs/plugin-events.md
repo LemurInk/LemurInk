@@ -33,8 +33,8 @@ full folder path (root included) within 63 bytes; a plugin past either limit
 is logged and not subscribed.
 
 `sleep.enter` gets special timing: it exists to act before the chip powers
-down (a fresh sleep image, a pre-sleep progress push), so the sleep path
-actively brings WiFi up to deliver it at sleep entry instead of waiting for
+down (a pre-sleep progress push or file download), so the sleep path actively
+brings WiFi up to deliver it at sleep entry instead of waiting for
 the next online session. See "sleep.enter delivery" below.
 
 ## The event whitelist
@@ -136,7 +136,7 @@ replayed points by the consumer's natural document/time key.
     "toast": "Synced {event.book}"
   },
   "sleep.enter": {
-    "download": { "url": "{cfg.server}/daily.bmp", "dest": "/sleep.bmp" }
+    "download": { "url": "{cfg.server}/daily.epub", "dest": "/downloads/daily.epub" }
   }
 }
 ```
@@ -149,9 +149,7 @@ One handler per event. A handler is either:
 - **`download`** — `url`, `method` (default `GET`), `headers`, `dest`. The
   response streams straight to `dest` on the SD card (1MB cap, never buffered
   in RAM). `dest` must be an absolute path without `..`. The example above
-  fetches a fresh sleep image: the sleep-entry drain runs before the sleep
-  screen renders, and the CUSTOM sleep mode reads `/sleep.bmp` first, so the
-  fetched image appears on that very sleep. Downloading a book file (`.epub`,
+  downloads a book before the sleep-entry drain finishes. Downloading a book file (`.epub`,
   `.txt`, `.md`, `.xtc`) also marks the Library index stale, so the book
   appears the next time the Library opens. Hidden files and folders don't
   mark it.

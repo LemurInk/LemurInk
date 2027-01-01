@@ -23,18 +23,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   friend class PersistableStore<CrossPointSettings>;
 
  public:
-  enum SLEEP_SCREEN_MODE {
-    DARK = 0,
-    LIGHT = 1,
-    CUSTOM = 2,
-    COVER = 3,
-    COVER_CUSTOM = 4,
-    BLANK = 5,
-    QUICK_RESUME = 6,
-    TRANSPARENT_CUSTOM = 7,
-    COVER_TRANSPARENT = 8,
-    SLEEP_SCREEN_MODE_COUNT
-  };
+  enum SLEEP_SCREEN_MODE { COVER = 3, QUICK_RESUME = 6, POCKETINK = 9 };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };
   enum SLEEP_SCREEN_COVER_FILTER {
     NO_FILTER = 0,
@@ -238,7 +227,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   };
 
   // Sleep screen settings
-  uint8_t sleepScreen = DARK;
+  uint8_t sleepScreen = POCKETINK;
   // Night mode: inverted output polarity, applied to every activity per
   // render by ActivityManager. The sleep screen opts out itself.
   uint8_t screenInverted = 0;

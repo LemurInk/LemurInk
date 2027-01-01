@@ -126,6 +126,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   // The displayed option list varies by board, so this setting uses a dynamic
   // display-index mapping and is skipped by the generic persistence loop.
   doc["longPressMenuFunction"] = longPressMenuFunction;
+  doc["sleepScreen"] = sleepScreen;
   doc["shortPwrBtn"] = shortPwrBtn;
   doc["doublePwrBtn"] = doublePwrBtn;
 
@@ -217,6 +218,16 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
     }
   };
   forEachBaseSetting(visit);
+
+  if (!doc["sleepScreen"].isNull()) {
+    const uint8_t saved = doc["sleepScreen"] | POCKETINK;
+    if (saved == QUICK_RESUME || saved == COVER || saved == POCKETINK) {
+      sleepScreen = saved;
+    } else {
+      sleepScreen = POCKETINK;
+      needsResave = true;
+    }
+  }
 
   // Keep landscape swapping opt-in when loading older settings.
   if (doc["sideButtonFollowOrientation"].isNull()) {

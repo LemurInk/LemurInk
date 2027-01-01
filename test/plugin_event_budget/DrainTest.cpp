@@ -11,7 +11,6 @@
 #include "util/PluginLocations.h"
 
 uint32_t millis() { return freeink::fakeNow; }
-void sleepImageChanged(const char*) {}
 namespace library {
 bool isLibraryBookFile(std::string_view) { return false; }
 bool markLibraryIndexDirty() { return true; }

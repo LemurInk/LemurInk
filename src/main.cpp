@@ -509,12 +509,11 @@ constexpr pluginevents::DrainLimits SLEEP_DRAIN_LIMITS{4, 15000};
 
 // Plugin-event delivery on the way into deep sleep. sleep.enter is delivered
 // now — over the live connection, or by bringing WiFi up when a plugin
-// subscribes (e.g. fetching a fresh /sleep.bmp so THIS sleep shows it — the
-// drain runs before goToSleep() renders the sleep screen). The connect path
-// is skipped on low battery. After joining, the drain runs within
+// subscribes. The drain runs before goToSleep() renders the sleep screen. The
+// connect path is skipped on low battery. After joining, the drain runs within
 // SLEEP_DRAIN_LIMITS; blocking SDK DNS/TCP connect can exceed its deadline.
-// A failed join or delivery keeps the previous image, and queued events retry
-// on the next drain (at-least-once). The caller's WiFi shutdown tears the
+// A failed join or delivery leaves events queued for the next drain
+// (at-least-once). The caller's WiFi shutdown tears the
 // radio down either way. Deferrable events already queued (reader.exit) ride
 // along in the same drain.
 static void deliverSleepPluginEvents(const bool allowNetwork) {
@@ -653,15 +652,11 @@ bool noteRunState(const RunState state) {
   return written;
 }
 
-// Quick Resume and the transparent sleep screens draw over the page on screen.
+// Quick Resume draws over the page on screen.
 // A click cuts power and loses the framebuffer, so paint the page again first.
 // Outside a book the last screen is not recorded; Home stands in for it.
 void repaintForClickSleep() {
-  if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME &&
-      SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM &&
-      SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT) {
-    return;
-  }
+  if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME) return;
   if (APP_STATE.lastSleepFromReader && !APP_STATE.openEpubPath.empty()) {
     // Cleared in RAM only while the reader opens, so another power cut or a
     // failed paint does not forget the book. The panel shows this page: refresh fast.

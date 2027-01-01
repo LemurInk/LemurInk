@@ -23,12 +23,12 @@ struct Entry;
 //       "toast": "Synced {event.book}"
 //     },
 //     "sleep.enter": {
-//       "download": { "url": "https://.../daily.bmp", "dest": "/sleep.bmp" }
+//       "download": { "url": "https://.../daily.epub", "dest": "/downloads/daily.epub" }
 //     }
 //   }
 //
 // A handler is a "request" (response discarded; an acknowledgement), a
-// "download" (response streamed to `dest` on SD, e.g. a sleep image), or an
+// "download" (response streamed to `dest` on SD), or an
 // "app" (a dessen app). An app handler declares "app": "<bin>" plus
 //   "mode": "read"   — the event is queued to <plugin dir>/app-events.jsonl and
 //                      the app reads/clears that file itself next time it runs
@@ -51,8 +51,8 @@ struct Entry;
 // declared requests whenever the device is already online. Substitution in
 // url/body/headers/toast: {token}, {cfg.KEY}, and the event's {event.*} vars.
 //
-// sleep.enter exists to act before the chip powers down (a fresh sleep image,
-// a pre-sleep progress push), so subscribing implies "connect": true: the
+// sleep.enter exists to act before the chip powers down (a pre-sleep progress
+// push or file download), so subscribing implies "connect": true: the
 // sleep path brings WiFi up to deliver it at sleep entry rather than waiting
 // for the next online session. Delivery stays at-least-once — a failed
 // sleep-time drain leaves the events queued for the next drain.
@@ -102,7 +102,7 @@ uint8_t subscriptionMask(const char* plugin);
 // True when any queued event belongs to a handler marked "connect": true
 // (sleep.enter subscriptions imply it; see above): the sleep path may then
 // bring WiFi up, bounded, so delivery happens before the chip powers down
-// (e.g. a fresh sleep image) instead of in the next online session.
+// instead of in the next online session.
 bool wantsConnectAny();
 
 // Appends the event to each subscribing plugin's outbox. No-op without

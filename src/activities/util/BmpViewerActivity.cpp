@@ -13,20 +13,10 @@
 
 #include <algorithm>
 
-#include "CrossPointSettings.h"
-#include "activities/util/ConfirmationActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
-#include "util/BookCacheUtils.h"
 
 namespace {
-constexpr char CUSTOM_SLEEP_ROOT_BMP[] = "/sleep.bmp";
-constexpr char CUSTOM_SLEEP_TMP_BMP[] = "/sleep.bmp.tmp";
-constexpr char JPEG_SLEEP_TMP_PXC[] = "/sleep.bmp.pxc.tmp";
-constexpr char TRANSPARENT_SLEEP_ROOT_BMP[] = "/sleep-overlay.bmp";
-constexpr char TRANSPARENT_SLEEP_ROOT_PNG[] = "/sleep-overlay.png";
-constexpr size_t COPY_BUFFER_SIZE = 2048;
-
 RenderConfig fitImage(const ImageDimensions& dimensions, const GfxRenderer& renderer) {
   const float scale = std::min({static_cast<float>(renderer.getScreenWidth()) / dimensions.width,
                                 static_cast<float>(renderer.getScreenHeight()) / dimensions.height, 1.0f});
@@ -38,11 +28,6 @@ RenderConfig fitImage(const ImageDimensions& dimensions, const GfxRenderer& rend
   return config;
 }
 
-bool overlaySleepMode() {
-  const uint8_t mode = SETTINGS.sleepScreen;
-  return mode == CrossPointSettings::SLEEP_SCREEN_MODE::TRANSPARENT_CUSTOM ||
-         mode == CrossPointSettings::SLEEP_SCREEN_MODE::COVER_TRANSPARENT;
-}
 }  // namespace
 
 BmpViewerActivity::BmpViewerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string path)
@@ -100,11 +85,6 @@ void BmpViewerActivity::loadSiblingImages() {
   }
 }
 
-bool BmpViewerActivity::canSetSleepCover() const {
-  return FsHelpers::hasBmpExtension(filePath) || FsHelpers::hasJpgExtension(filePath) ||
-         (overlaySleepMode() && FsHelpers::hasPngExtension(filePath));
-}
-
 bool BmpViewerActivity::renderImage() {
   const bool jpeg = FsHelpers::hasJpgExtension(filePath);
   JpegToFramebufferConverter jpegDecoder;
@@ -124,7 +104,7 @@ bool BmpViewerActivity::renderImage() {
   const bool hasPrevious = siblingImages.size() > 1 && currentImageIndex > 0;
   const bool hasNext = siblingImages.size() > 1 && currentImageIndex != -1 &&
                        currentImageIndex < static_cast<int>(siblingImages.size()) - 1;
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), canSetSleepCover() ? tr(STR_SET_SLEEP_COVER) : "",
+  const auto labels = mappedInput.mapLabels(tr(STR_BACK), "",
                                             hasPrevious ? "<" : "", hasNext ? ">" : "");
   const auto drawImage = [&]() {
     {
@@ -229,7 +209,7 @@ void BmpViewerActivity::onEnter() {
       bool hasNext = (siblingImages.size() > 1 && currentImageIndex != -1 &&
                       currentImageIndex < static_cast<int>(siblingImages.size()) - 1);
 
-      const auto labels = mappedInput.mapLabels(tr(STR_BACK), canSetSleepCover() ? tr(STR_SET_SLEEP_COVER) : "",
+      const auto labels = mappedInput.mapLabels(tr(STR_BACK), "",
                                                 (hasPrevious ? "<" : ""), (hasNext ? ">" : ""));
 
       GUI.fillPopupProgress(renderer, popupRect, 50);
@@ -312,140 +292,6 @@ void BmpViewerActivity::onExit() {
   renderer.displayBuffer(HalDisplay::HALF_REFRESH);
 }
 
-bool BmpViewerActivity::saveJpegSleepCover() {
-  if (Storage.exists(JPEG_SLEEP_TMP_PXC) && !Storage.remove(JPEG_SLEEP_TMP_PXC)) {
-    LOG_ERR("BMP", "Failed to remove previous sleep image pixels");
-    return false;
-  }
-  bool keepBmpTemp = false;
-  const ScopedCleanup cleanup{[&keepBmpTemp]() {
-    Storage.remove(JPEG_SLEEP_TMP_PXC);
-    if (!keepBmpTemp) Storage.remove(CUSTOM_SLEEP_TMP_BMP);
-  }};
-
-  // The sleep image is built from panel pixels.
-  const GfxRenderer::PhysicalScope physical(renderer);
-  JpegToFramebufferConverter decoder;
-  ImageDimensions dimensions;
-  if (!decoder.getDimensions(filePath, dimensions)) return false;
-  auto config = fitImage(dimensions, renderer);
-  if (SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP &&
-      (dimensions.width > renderer.getScreenWidth() || dimensions.height > renderer.getScreenHeight())) {
-    const float ratio = static_cast<float>(dimensions.width) / dimensions.height;
-    const float screenRatio = static_cast<float>(renderer.getScreenWidth()) / renderer.getScreenHeight();
-    config.x = config.y = 0;
-    config.maxWidth = renderer.getScreenWidth();
-    config.maxHeight = renderer.getScreenHeight();
-    if (ratio > screenRatio) {
-      config.sourceCropX = 1.0f - screenRatio / ratio;
-    } else {
-      config.sourceCropY = 1.0f - ratio / screenRatio;
-    }
-  }
-  config.cachePath = JPEG_SLEEP_TMP_PXC;
-  renderer.clearScreen();
-  bool cacheWritten;
-  if (!decoder.decodeToFramebuffer(filePath, renderer, config, cacheWritten) || !cacheWritten) {
-    LOG_ERR("BMP", "Failed to decode sleep image pixels");
-    return false;
-  }
-
-  HalFile input, output;
-  if (!Storage.openFileForRead("BMP", JPEG_SLEEP_TMP_PXC, input)) return false;
-  uint16_t width, height;
-  if (input.read(&width, sizeof(width)) != sizeof(width) || input.read(&height, sizeof(height)) != sizeof(height) ||
-      width != config.maxWidth || height != config.maxHeight) {
-    LOG_ERR("BMP", "Invalid sleep image pixels");
-    return false;
-  }
-  const size_t pixelRowBytes = (width + 3) / 4;
-  const size_t bmpRowBytes = (width + 15) / 16 * 4;
-  if (input.size() != 4 + pixelRowBytes * height) {
-    LOG_ERR("BMP", "Incomplete sleep image pixels");
-    return false;
-  }
-  auto row = makeUniqueNoThrow<uint8_t[]>(bmpRowBytes);
-  if (!row) {
-    LOG_ERR("BMP", "OOM: sleep image row");
-    return false;
-  }
-  if (!Storage.openFileForWrite("BMP", CUSTOM_SLEEP_TMP_BMP, output)) return false;
-  if (!writeBmpHeader(output, width, height, 2, BmpRowOrder::TopDown)) {
-    LOG_ERR("BMP", "Failed to write sleep image header");
-    return false;
-  }
-  for (int y = 0; y < height; ++y) {
-    if (input.read(row.get(), pixelRowBytes) != pixelRowBytes || output.write(row.get(), bmpRowBytes) != bmpRowBytes) {
-      LOG_ERR("BMP", "Failed to write sleep image row %d", y);
-      return false;
-    }
-  }
-  if (!output.close()) {
-    LOG_ERR("BMP", "Failed to close sleep image");
-    return false;
-  }
-  if (!Storage.replaceFile(CUSTOM_SLEEP_TMP_BMP, CUSTOM_SLEEP_ROOT_BMP)) {
-    // ponytail: FAT replacement is not atomic; keep the complete temp for recovery.
-    keepBmpTemp = true;
-    LOG_ERR("BMP", "Failed to publish sleep image");
-    return false;
-  }
-  return true;
-}
-
-void BmpViewerActivity::doSetSleepCover() {
-  GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-
-  const bool jpeg = FsHelpers::hasJpgExtension(filePath);
-  const bool transparentMode = !jpeg && overlaySleepMode();
-  if (!canSetSleepCover()) return;
-
-  const char* destination =
-      transparentMode ? (FsHelpers::hasPngExtension(filePath) ? TRANSPARENT_SLEEP_ROOT_PNG : TRANSPARENT_SLEEP_ROOT_BMP)
-                      : CUSTOM_SLEEP_ROOT_BMP;
-  bool success = filePath == destination;
-
-  if (jpeg) {
-    success = saveJpegSleepCover();
-  } else if (!success) {
-    auto buffer = makeUniqueNoThrow<uint8_t[]>(COPY_BUFFER_SIZE);
-    if (!buffer) {
-      LOG_ERR("BMP", "OOM: sleep cover copy buffer");
-    } else {
-      // Copy beside the target and swap in only a complete image, so a failed
-      // copy keeps the previous sleep cover instead of a truncated one.
-      const std::string tmp = std::string(destination) + ".tmp";
-      HalFile inFile, outFile;
-      if (Storage.openFileForRead("BMP", filePath, inFile) && Storage.openFileForWrite("BMP", tmp, outFile)) {
-        int bytesRead;
-        success = true;
-        while ((bytesRead = inFile.read(buffer.get(), COPY_BUFFER_SIZE)) > 0) {
-          if (outFile.write(buffer.get(), static_cast<size_t>(bytesRead)) != static_cast<size_t>(bytesRead)) {
-            success = false;
-            break;
-          }
-        }
-        if (bytesRead < 0) success = false;
-        outFile.close();
-        success = success && Storage.replaceFile(tmp.c_str(), destination);
-        if (!success) Storage.remove(tmp.c_str());
-      }
-    }
-  }
-
-  if (success) {
-    sleepImageChanged(destination);
-    if (!transparentMode) SETTINGS.sleepScreen = CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM;
-    SETTINGS.saveToFile();
-    GUI.drawPopup(renderer, tr(STR_DONE));
-  } else {
-    GUI.drawPopup(renderer, tr(STR_FAILED_LOWER));
-  }
-
-  delay(1000);
-  onEnter();
-}
-
 void BmpViewerActivity::loop() {
   // Keep CPU awake/polling so 1st click works
   Activity::loop();
@@ -478,28 +324,6 @@ void BmpViewerActivity::loop() {
   }
   if (swipe == MappedInputManager::SwipeDir::Right) {
     openSibling(-1);
-    return;
-  }
-
-  // Touch boards draw no button hints; long-press stands in for Confirm, as for file browser actions.
-  int touchX = 0;
-  int touchY = 0;
-  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenLongPress(touchX, touchY)) {
-    if (!canSetSleepCover()) return;
-
-    auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_SET_SLEEP_COVER_CONFIRM),
-                                                                filePath.substr(filePath.find_last_of('/') + 1));
-    if (!confirmation) {
-      LOG_ERR("BMP", "OOM: sleep cover confirmation (%zu bytes)", sizeof(ConfirmationActivity));
-      return;
-    }
-    startActivityForResult(std::move(confirmation), [this](const ActivityResult& result) {
-      if (result.isCancelled) {
-        onEnter();
-        return;
-      }
-      doSetSleepCover();
-    });
     return;
   }
 

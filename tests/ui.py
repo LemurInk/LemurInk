@@ -155,7 +155,9 @@ def reading(key, language):
         for visit in log.split("Entering activity: EpubReader")[2:]:
             assert second in visit.split("Exiting activity: EpubReader")[0], name
     run(key, "sleep-book", f"500:{resume};1100:{forward};1950:SLEEP;4500:UP;7000:QUIT",
-        ["silver | on", "wake.bmp"], ["wake"], setup=lambda card: books(card, TRAIN), language=language,
+        ["silver | on", "Teraz czytasz" if pl else "Now reading", "sleep.bmp", "wake.bmp"], ["sleep", "wake"],
+        setup=lambda card: books(card, TRAIN), language=language,
+        CROSSPOINT_SIM_SCREENSHOTS="2790:sleep.bmp",
         CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_WAKE="1000:SHOT:wake.bmp;1500:QUIT")
     assert "silver | on" in (out/key/language/"sleep-book/serial.log").read_text().split("Entering activity: EpubReader")[-1]
     for case, current, expected in [("empty", None, "Dodaj" if pl else "Add books"),
@@ -487,5 +489,5 @@ if __name__ == "__main__":
         run(key, "offline", "350:TAP:470,78;850:TAP:200,490;1400:TAP:200,511;2350:SHOT:home.bmp;2600:QUIT",
             ["Failed to start Access Point!"], ["home"], CROSSPOINT_SIM_WIFI_AP="fail")
         run(key, "power", "700:SLEEP;3400:UP;5400:QUIT",
-            ["SCREEN: Good night", "wake.bmp"], ["wake"],
+            ["First book", "Press power to wake", "wake.bmp"], ["wake"],
             CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_WAKE="900:SHOT:wake.bmp;1300:QUIT")

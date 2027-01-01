@@ -42,7 +42,6 @@ class ConfirmationTranslationsTest(unittest.TestCase):
         for filename, key in (
             ("src/activities/home/FileBrowserActivity.cpp", "STR_DELETE_ITEM_CONFIRM"),
             ("src/activities/library/LibraryListActivity.cpp", "STR_DELETE_ITEM_CONFIRM"),
-            ("src/activities/util/BmpViewerActivity.cpp", "STR_SET_SLEEP_COVER_CONFIRM"),
         ):
             with self.subTest(filename=filename):
                 text = (ROOT / filename).read_text()

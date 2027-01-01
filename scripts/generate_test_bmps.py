@@ -323,7 +323,7 @@ def main():
     print("will not open it. Use the 4-bit BMP instead for images created with standard tools")
     print("(e.g. ImageMagick: convert input.png -colorspace Gray -colors 4 -depth 4 BMP3:output.bmp)")
     print()
-    print("Copy files to /sleep/ folder on SD card to test as custom sleep screen images.")
+    print("Copy files to the SD card and open them in the Browse Files image viewer.")
 
 
 if __name__ == '__main__':

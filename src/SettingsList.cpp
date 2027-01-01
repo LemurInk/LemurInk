@@ -120,29 +120,13 @@ constexpr SettingDef shortcutButton(size_t gesture) {
 }
 #endif
 
-// Enum settings are persisted as numeric values. Assign these labels by enum
-// value so a reordered menu or enum cannot silently swap their behavior.
-constexpr auto SLEEP_SCREEN_VALUES = [] {
-  std::array<StrId, S::SLEEP_SCREEN_MODE_COUNT> values{};
-  values[S::DARK] = StrId::STR_DARK;
-  values[S::LIGHT] = StrId::STR_LIGHT;
-  values[S::CUSTOM] = StrId::STR_CUSTOM;
-  values[S::COVER] = StrId::STR_COVER;
-  values[S::COVER_CUSTOM] = StrId::STR_COVER_CUSTOM;
-  values[S::BLANK] = StrId::STR_NONE_OPT;
-  values[S::QUICK_RESUME] = StrId::STR_QUICK_RESUME;
-  values[S::TRANSPARENT_CUSTOM] = StrId::STR_TRANSPARENT;
-  values[S::COVER_TRANSPARENT] = StrId::STR_COVER_TRANSPARENT;
-  return values;
-}();
-
 // Cover Grid must stay last: expand() drops it on boards that do not support it.
 constexpr StrId UI_THEME_IDS[] = {StrId::STR_THEME_CLASSIC, StrId::STR_THEME_LYRA, StrId::STR_THEME_LYRA_EXTENDED,
                                   StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID};
 
 constexpr SettingDef SETTINGS_TABLE[] = {
     // --- Display ---
-    choice(StrId::STR_SLEEP_SCREEN, &S::sleepScreen, SLEEP_SCREEN_VALUES, "sleepScreen", StrId::STR_CAT_DISPLAY),
+    built(buildSleepScreenSetting),
     choice(StrId::STR_SLEEP_COVER_MODE, &S::sleepScreenCoverMode, LABELS<StrId::STR_FIT, StrId::STR_CROP>,
            "sleepScreenCoverMode", StrId::STR_CAT_DISPLAY),
     choice(StrId::STR_SLEEP_COVER_FILTER, &S::sleepScreenCoverFilter,

@@ -171,7 +171,7 @@ void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered)
       const char* requiredMeta = requireMeta | "";
       if (requiredMeta[0] != '\0') metaHashes[e] = metaKeyHash(requiredMeta);
     }
-    // sleep.enter exists to act before the chip powers down (sleep image,
+    // sleep.enter exists to act before the chip powers down (file download,
     // pre-sleep sync), so subscribing implies "connect": true; requiring the
     // flag would make the common case silently defer to the next session.
     if (mask & eventBit(Event::SleepEnter)) connectMask |= eventBit(Event::SleepEnter);
@@ -343,8 +343,8 @@ struct DrainManifest {
     int event = -1;
     pluginhttp::RequestSpec req;
     std::string toast;
-    // "download" variant: the response streams to `dest` on SD (e.g. a fresh
-    // sleep image) instead of being read as an acknowledgement.
+    // "download" variant: the response streams to `dest` on SD instead of
+    // being read as an acknowledgement.
     std::string dest;
     bool isDownload() const { return !dest.empty(); }
   };
@@ -497,7 +497,6 @@ bool deliverLine(const DrainManifest& mf, const std::string& lineText, std::stri
           return -1;
         }
         Storage.remove(bak.c_str());
-        sleepImageChanged(dest.c_str());
         if (library::isLibraryBookFile(dest)) library::markLibraryIndexDirty();
       } else {
         Storage.remove(tmp.c_str());
