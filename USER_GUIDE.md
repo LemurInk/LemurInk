@@ -112,7 +112,7 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 ### 3.1 Home Screen
 
-In the default Lyra theme, choose **Read** to reopen the book shown on Home. Touch the action or use the direction keys and **Confirm**. **Library** opens the index and **Settings** opens the device controls. Tap **More** or hold **Confirm** to reach the other Home actions, including file transfers and any enabled catalogue or plugin shortcut. **Back** closes that menu.
+In the default Lyra theme, choose **Read** or tap the book cover to reopen the book shown on Home. Touch the action or use the direction keys and **Confirm**. **Library** opens the index and **Settings** opens the device controls. Tap **More** or hold **Confirm** to reach the other Home actions, including file transfers and any enabled catalogue or plugin shortcut. **Back** closes that menu.
 
 When the latest file is missing, restore the card or choose another title in Library. To add books, open **Settings → Import books**. A book with a halftone dot pattern stands in for missing cover art in Lyra.
 

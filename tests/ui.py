@@ -127,6 +127,11 @@ def shared(key, language):
     run(key, "rotated", f"500:{'TAP:95,700' if touch else 'ENTER'};1400:SHOT:page.bmp;1600:QUIT",
         ["Entering activity: Home", "Entering activity: EpubReader", "Mara"], ["page"],
         setup=lambda card: books(card, TRAIN), language=language, orientation=1)
+    if touch:
+        for orientation in range(4):
+            run(key, f"cover-open-{orientation}", "500:TAP:100,250;1400:SHOT:page.bmp;1600:QUIT",
+                ["Entering activity: Home", "Entering activity: EpubReader", "Mara"], ["page"],
+                setup=lambda card: books(card, TRAIN), language=language, orientation=orientation)
 
 
 def reading(key, language):

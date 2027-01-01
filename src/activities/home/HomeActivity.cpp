@@ -41,6 +41,12 @@ Rect actionArea(const GfxRenderer& renderer, int count, int index) {
   const int x = safe.x + index * width;
   return Rect{x, safe.y + safe.height - ACTION_HEIGHT, width, ACTION_HEIGHT};
 }
+
+Rect primaryCoverRect(const GfxRenderer& renderer, const Rect& area) {
+  const int height = Atelier::homeCoverHeight(renderer);
+  const int width = std::min(area.width * 56 / 100, height * 3 / 4);
+  return Rect{area.x, area.y + 74, width, height};
+}
 }  // namespace
 
 int HomeActivity::getMenuItemCount() const {
@@ -469,6 +475,13 @@ void HomeActivity::loop() {
     }
     if (!more) {
       if (tap) {
+        const auto cover = primaryCoverRect(renderer, a);
+        if (hasContinueReading && x >= cover.x && x < cover.x + cover.width && y >= cover.y &&
+            y < cover.y + cover.height) {
+          haptic_feedback::touchAction();
+          onRecentBookSelected(recentBooks.front().path);
+          return;
+        }
         const auto first = actionArea(renderer, menuCount, 0);
         const auto last = actionArea(renderer, menuCount, menuCount - 1);
         if (x >= first.x && x < last.x + last.width && y >= first.y && y < first.y + first.height) {
@@ -749,8 +762,9 @@ void HomeActivity::drawPrimary() {
   HeaderBackTapTarget::clear();
   const auto a = Atelier::content(renderer);
   const int bottom = a.y + a.height - ACTION_HEIGHT;
-  const int artHeight = Atelier::homeCoverHeight(renderer);
-  const int artWidth = std::min(a.width * 56 / 100, artHeight * 3 / 4);
+  const auto coverRect = primaryCoverRect(renderer, a);
+  const int artHeight = coverRect.height;
+  const int artWidth = coverRect.width;
   if (!recentsLoaded && hasContinueReading) {
     loadRecentCovers(artHeight);
     renderer.clearScreen();
@@ -766,13 +780,13 @@ void HomeActivity::drawPrimary() {
   renderer.drawLine(a.x, bottom, right - 1, bottom);
   if (hasContinueReading) {
     const auto& book = recentBooks.front();
-    const int y = a.y + 74;
+    const int y = coverRect.y;
     const int meta = y + artHeight + 8;
     const int text = a.x + artWidth + 24;
     const int mid = y + artHeight / 2;
     const int d = std::min(artHeight, a.width * 3 / 5);
     renderer.fillRoundedRect(a.x + artWidth - d / 2, y, d, d, d / 2, Color::LightGray);
-    Atelier::cover(renderer, Rect{a.x, y, artWidth, artHeight},
+    Atelier::cover(renderer, coverRect,
                    book.coverBmpPath.empty() ? "" : UITheme::getCoverThumbPath(book.coverBmpPath, artHeight),
                    book.title.c_str());
     const bool start = progress.unread;
