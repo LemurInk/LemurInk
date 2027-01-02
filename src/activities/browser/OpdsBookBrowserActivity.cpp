@@ -298,7 +298,9 @@ void OpdsBookBrowserActivity::buildTruncationNotice(UiScreen& screen) {
   if (!message) return;
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Menu font slots can point to SD fonts that allocate scratch memory on every draw.
-#ifdef OMIT_FONTS
+#if FREEINK_DEVICE_EEGO_A4
+  constexpr int noticeFont = UI_12_FONT_ID;
+#elif defined(OMIT_FONTS)
   constexpr int noticeFont = NOTOSANS_14_FONT_ID;
 #else
   constexpr int noticeFont = NOTOSANS_12_FONT_ID;

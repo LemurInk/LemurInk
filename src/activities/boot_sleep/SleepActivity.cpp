@@ -127,9 +127,11 @@ constexpr StrId POCKETINK_MONTHS[] = {StrId::STR_MONTH_JANUARY, StrId::STR_MONTH
                                       StrId::STR_MONTH_OCTOBER, StrId::STR_MONTH_NOVEMBER, StrId::STR_MONTH_DECEMBER};
 constexpr int POCKETINK_COVER_HEIGHT = 160;
 #if FREEINK_DEVICE_EEGO_A4
-constexpr int POCKETINK_DAY_FONT_ID = UI_12_FONT_ID;
+constexpr int POCKETINK_DAY_FONT_ID = LITERATA_18_FONT_ID;
+constexpr int POCKETINK_DAY_SCALE = 5 * 128;
 #else
 constexpr int POCKETINK_DAY_FONT_ID = ATELIER_TITLE_FONT_ID;
+constexpr int POCKETINK_DAY_SCALE = 4 * 256;
 #endif
 
 struct PocketInkSleepBook {
@@ -163,7 +165,7 @@ void drawPocketInkSleepContent(const GfxRenderer& renderer, const PocketInkSleep
     int x = left;
     for (const char* digit = day; *digit; ++digit) {
       x += renderer.drawScaledCodepoint(POCKETINK_DAY_FONT_ID, static_cast<uint32_t>(*digit), EpdFontFamily::REGULAR, x,
-                                        top + 224, 4 * 256);
+                                        top + 224, POCKETINK_DAY_SCALE);
     }
     char monthYear[64];
     snprintf(monthYear, sizeof(monthYear), "%s %d", I18N.get(POCKETINK_MONTHS[date->tm_mon]), date->tm_year + 1900);

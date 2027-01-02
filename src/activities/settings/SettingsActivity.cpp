@@ -30,9 +30,6 @@
 #endif
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
-#if POCKETINK_OTA_ENABLED
-#include "OtaUpdateActivity.h"
-#endif
 #include "SdCardFontSystem.h"
 #include "SdFirmwareUpdateActivity.h"
 #include "SettingsList.h"
@@ -233,10 +230,6 @@ void SettingsActivity::rebuildSettings() {
   addAction(SettingsSection::Network, StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser);
   addAction(SettingsSection::Network, StrId::STR_PLUGINS, SettingAction::Plugins);
 
-#if POCKETINK_OTA_ENABLED
-  if (Frontlight.present())
-    addAction(SettingsSection::General, StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates);
-#endif
   if (!BoardConfig::isPicco()) {
     addAction(SettingsSection::General, StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
   }
@@ -504,18 +497,6 @@ void SettingsActivity::toggleSelectedSetting() {
         requestUpdate();
         break;
       }
-#if POCKETINK_OTA_ENABLED
-      case SettingAction::CheckForUpdates: {
-        if (!Frontlight.present()) break;
-        auto activity = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInput);
-        if (!activity) {
-          LOG_ERR("SET", "OOM: OTA update (%u bytes)", static_cast<unsigned>(sizeof(OtaUpdateActivity)));
-          return;
-        }
-        startActivityForResult(std::move(activity), resultHandler);
-        break;
-      }
-#endif
       case SettingAction::SdFirmwareUpdate:
         startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
         break;

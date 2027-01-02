@@ -98,11 +98,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static constexpr uint8_t STORED_NOTOSANS = 1;
   static constexpr uint8_t LEGACY_OPENDYSLEXIC = 2;
   static constexpr uint8_t STORED_LITERATA = 3;
-#if FREEINK_DEVICE_EEGO_A4
-  static constexpr uint8_t BUILTIN_FONT_COUNT = FONT_FAMILY_COUNT;
-#else
   static constexpr uint8_t BUILTIN_FONT_COUNT = 1;
-#endif
   // Reader font size is a point size, not an enum slot — see fontPointSize.
   // Legacy 1.4-and-earlier files stored a 0..3 SMALL/MEDIUM/LARGE/EXTRA_LARGE
   // slot; fromJson() folds that range up (see LEGACY_FONT_SIZE_MAX).
@@ -302,7 +298,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t frontButtonLeft = FRONT_HW_LEFT;
   uint8_t frontButtonRight = FRONT_HW_RIGHT;
   // Reader font settings
+#if FREEINK_DEVICE_EEGO_A4
+  uint8_t fontFamily = LITERATA;
+#else
   uint8_t fontFamily = NOTOSANS;
+#endif
   // Point size of the reader font. Only sizes the active family actually ships
   // are selectable; SdCardFontSystem::ensureLoaded() snaps this to the nearest
   // available size (and persists the snap) whenever the family changes.

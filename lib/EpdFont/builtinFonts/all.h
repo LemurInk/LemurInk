@@ -17,7 +17,7 @@
 #include <builtinFonts/literata_18_bolditalic.h>
 #include <builtinFonts/literata_18_italic.h>
 #include <builtinFonts/literata_18_regular.h>
-#endif
+#else
 #include <builtinFonts/notosans_12_bold.h>
 #include <builtinFonts/notosans_12_bolditalic.h>
 #include <builtinFonts/notosans_12_italic.h>
@@ -34,6 +34,7 @@
 #include <builtinFonts/notosans_18_bolditalic.h>
 #include <builtinFonts/notosans_18_italic.h>
 #include <builtinFonts/notosans_18_regular.h>
+#endif
 #include <builtinFonts/ui_serif_10_bold.h>
 #include <builtinFonts/ui_serif_10_regular.h>
 #include <builtinFonts/ui_serif_12_bold.h>

@@ -34,9 +34,10 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
   if (registry && registry->getFamilyCount() > 0) {
     const auto& families = registry->getFamilies();
     allStringValues.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
-    allStringValues.push_back(I18N.get(StrId::STR_NOTO_SANS));
 #if FREEINK_DEVICE_EEGO_A4
     allStringValues.push_back(I18N.get(StrId::STR_LITERATA));
+#else
+    allStringValues.push_back(I18N.get(StrId::STR_NOTO_SANS));
 #endif
     std::transform(families.begin(), families.end(), std::back_inserter(allStringValues),
                    [](const SdCardFontFamilyInfo& f) { return f.name; });
@@ -46,7 +47,7 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
   s.nameId = StrId::STR_FONT_FAMILY;
   s.type = SettingType::ENUM;
 #if FREEINK_DEVICE_EEGO_A4
-  s.enumValues = {StrId::STR_NOTO_SANS, StrId::STR_LITERATA};
+  s.enumValues = {StrId::STR_LITERATA};
 #else
   s.enumValues = {StrId::STR_NOTO_SANS};
 #endif
@@ -73,7 +74,11 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
 
   s.valueSetter = [registry](uint8_t v) {
     if (v < CrossPointSettings::BUILTIN_FONT_COUNT) {
+#if FREEINK_DEVICE_EEGO_A4
+      SETTINGS.fontFamily = CrossPointSettings::LITERATA;
+#else
       SETTINGS.fontFamily = v;
+#endif
       SETTINGS.sdFontFamilyName[0] = '\0';
     } else if (registry) {
       const size_t sdIdx = v - CrossPointSettings::BUILTIN_FONT_COUNT;

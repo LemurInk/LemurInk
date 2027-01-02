@@ -14,11 +14,15 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "Memory.h"
 #include "PocketInk.h"
 #include "activities/RenderLock.h"
 #include "components/UITheme.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "fontIds.h"
+#if POCKETINK_OTA_ENABLED
+#include "OtaUpdateActivity.h"
+#endif
 
 namespace fui = freeink::ui;
 
@@ -45,13 +49,19 @@ enum MenuItem {
   ITEM_UID,
 #endif
   ITEM_ENUM_COUNT,
+#if POCKETINK_OTA_ENABLED
+  ITEM_CHECK_UPDATES = ITEM_ENUM_COUNT,
+#endif
 };
-static_assert(ITEM_ENUM_COUNT == AboutActivity::ITEM_COUNT, "About rows and ITEM_COUNT differ");
+static_assert(ITEM_ENUM_COUNT == AboutActivity::INFO_ITEM_COUNT, "About information rows differ");
+#if POCKETINK_OTA_ENABLED
+static_assert(ITEM_CHECK_UPDATES == AboutActivity::ITEM_COUNT - 1, "Update action must be the final About row");
+#endif
 
 // Deliberately hardcoded English, exempt from the tr() rule: support reads
 // these screenshots across every device language, so the labels must be
 // identical on every unit.
-const char* const menuNames[AboutActivity::ITEM_COUNT] = {
+const char* const menuNames[AboutActivity::INFO_ITEM_COUNT] = {
     "Device",
     "Firmware",
     "Chip",
@@ -141,12 +151,24 @@ AboutActivity::AboutActivity(GfxRenderer& renderer, MappedInputManager& mappedIn
 
 const char* AboutActivity::headerTitle() const { return tr(STR_FIRMWARE); }
 
+int AboutActivity::listCount() const {
+#if POCKETINK_OTA_ENABLED
+  return Frontlight.present() ? ITEM_COUNT : INFO_ITEM_COUNT;
+#else
+  return INFO_ITEM_COUNT;
+#endif
+}
+
 void AboutActivity::onEnter() {
   UiListActivity::onEnter();
-  for (int i = 0; i < ITEM_COUNT; i++) {
+  for (int i = 0; i < INFO_ITEM_COUNT; i++) {
     rowItems_[i].label = menuNames[i];
     rowItems_[i].actionValue = static_cast<int16_t>(i);
   }
+#if POCKETINK_OTA_ENABLED
+  rowItems_[ITEM_CHECK_UPDATES].label = tr(STR_CHECK_UPDATES);
+  rowItems_[ITEM_CHECK_UPDATES].actionValue = ITEM_CHECK_UPDATES;
+#endif
 
   char buf[32];
   // Hardware and firmware information is fixed after boot; fill it once here.
@@ -219,13 +241,13 @@ void AboutActivity::buildScreen(UiScreen& screen) {
   }
   screen.setContentMarginFromScreen(margin);
 
-  for (int i = 0; i < ITEM_COUNT; i++) {
+  for (int i = 0; i < INFO_ITEM_COUNT; i++) {
     rowItems_[i].value = rowValues_[i].c_str();
   }
 
   fui::ListProps props = makeListProps();
   props.items = rowItems_;
-  props.count = ITEM_COUNT;
+  props.count = listCount();
   props.action = ACTION_ROW;
   props.valueInset = 8;
   if (lyra && renderer.getScreenWidth() < 552) {
@@ -236,5 +258,23 @@ void AboutActivity::buildScreen(UiScreen& screen) {
   props.labelText = screen.theme().smallText;
   props.labelText.maxLines = 1;
   syncListViewport(screen, props);
+#if POCKETINK_OTA_ENABLED
+  if (Frontlight.present() && drawFormWithActions(screen, props, 1)) return;
+#endif
   screen.list(props);
+}
+
+void AboutActivity::activateIndex(const int index) {
+#if POCKETINK_OTA_ENABLED
+  if (index != ITEM_CHECK_UPDATES || !Frontlight.present()) return;
+  app.clearTapFlash();
+  auto activity = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("SET", "OOM: OTA update (%u bytes)", static_cast<unsigned>(sizeof(OtaUpdateActivity)));
+    return;
+  }
+  startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
+#else
+  (void)index;
+#endif
 }

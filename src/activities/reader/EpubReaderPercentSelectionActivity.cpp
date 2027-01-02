@@ -225,7 +225,11 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
                          touch ? fui::clampI16(safe.width) : frame.width, fui::clampI16(safe.height)};
   char readout[8];
   snprintf(readout, sizeof(readout), "%d%%", percent);
+#if FREEINK_DEVICE_EEGO_A4
+  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, ATELIER_SERIF_FONT_ID);
+#else
   uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, NOTOSANS_18_FONT_ID);
+#endif
 
   const bool lyra = SETTINGS.uiTheme == CrossPointSettings::LYRA;
   if (lyra) Atelier::dim(renderer);

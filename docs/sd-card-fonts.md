@@ -37,7 +37,7 @@ OTF files through File Transfer.
 
 ### Option 3: Manual SD card copy
 
-1. Download font files from the
+1. Download font files from [lemur.ink/fonts](https://lemur.ink/fonts/) or the
    [crosspoint-fonts repository](https://github.com/crosspoint-reader/crosspoint-fonts)
 2. Copy font family folders to one of two locations on your SD card:
 

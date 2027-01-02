@@ -3149,9 +3149,11 @@ std::string EpubReaderActivity::textRowName(int row) const {
 }
 
 std::string EpubReaderActivity::textRowValue(int row) const {
-  static constexpr StrId kFamily[] = {StrId::STR_NOTO_SANS,
+  static constexpr StrId kFamily[] = {
 #if FREEINK_DEVICE_EEGO_A4
-                                      StrId::STR_LITERATA
+      StrId::STR_LITERATA
+#else
+      StrId::STR_NOTO_SANS
 #endif
   };
   switch (row) {

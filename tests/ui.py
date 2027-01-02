@@ -264,6 +264,13 @@ def typography(key, language):
     assert "14 pt" in preview and spacing in preview and "5 px" in preview
 
     if touch:
+        def legacy_noto(card):
+            books(card, TRAIN)
+            path = card / ".crosspoint/settings.json"
+            settings = json.loads(path.read_text()) if path.exists() else {}
+            settings["fontFamily"] = 1
+            path.write_text(json.dumps(settings))
+
         adjust = ("400:TAP:95,700;950:SHOT:normal.bmp;1250:TAP:280,390;1650:TAP:275,720;"
                   "2250:SHOT:light.bmp;2550:TAP:276,650;3000:SHOT:medium.bmp;3350:TAP:452,650;"
                   "3850:SHOT:heavy.bmp;4200:TAP:270,175;4900:SHOT:changed.bmp;5200:HOME;6100:QUIT")
@@ -280,7 +287,7 @@ def typography(key, language):
             ["Entering activity: EpubReader", "Literata", "Mara"], ["family", "panel", "restart"],
             launches=[enter+"1950:TAP:450,350;2550:TAP:150,480;3050:SHOT:family.bmp;"
                       "3350:TAP:45,82;3950:SHOT:panel.bmp;4250:TAP:270,175;4950:HOME;5950:QUIT"],
-            setup=lambda c:books(c,TRAIN), language=language)
+            setup=legacy_noto, language=language)
         applied = ["16 pt", "1,6×" if pl else "1.6×", "20 px", "Ramki" if pl else "Placeholder"]
         # Drag from the outer half of the thumb at the minimum size.
         edits = (enter+"1700:TAP:107,434;2050:SWIPE:98,434,345,434,300;2650:TAP:390,506;3150:TAP:370,570;"

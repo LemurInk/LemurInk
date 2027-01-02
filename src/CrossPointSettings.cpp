@@ -339,10 +339,12 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   fontPointSize = storedFontSize;
 
   // Font family — uses dynamic getter/setter in SettingsList so the generic loop skips it.
-  const uint8_t storedFontFamily = doc["fontFamily"] | STORED_NOTOSANS;
 #if FREEINK_DEVICE_EEGO_A4
-  fontFamily = storedFontFamily == STORED_LITERATA ? LITERATA : NOTOSANS;
+  const uint8_t storedFontFamily = doc["fontFamily"] | STORED_LITERATA;
+  fontFamily = LITERATA;
+  if (storedFontFamily != STORED_LITERATA) needsResave = true;
 #else
+  const uint8_t storedFontFamily = doc["fontFamily"] | STORED_NOTOSANS;
   fontFamily = NOTOSANS;
 #endif
   // These controls use board-specific display-index mappings and are skipped by
@@ -530,20 +532,18 @@ int CrossPointSettings::getReaderFontId(const uint8_t pointSize) const {
   const uint8_t pt =
       snapToNearestPointSize(BUILTIN_READER_POINT_SIZES, std::size(BUILTIN_READER_POINT_SIZES), pointSize);
 #if FREEINK_DEVICE_EEGO_A4
-  if (fontFamily == LITERATA) {
-    switch (pt) {
-      case 12:
-        return LITERATA_12_FONT_ID;
-      case 16:
-        return LITERATA_16_FONT_ID;
-      case 18:
-        return LITERATA_18_FONT_ID;
-      case 14:
-      default:
-        return LITERATA_14_FONT_ID;
-    }
+  switch (pt) {
+    case 12:
+      return LITERATA_12_FONT_ID;
+    case 16:
+      return LITERATA_16_FONT_ID;
+    case 18:
+      return LITERATA_18_FONT_ID;
+    case 14:
+    default:
+      return LITERATA_14_FONT_ID;
   }
-#endif
+#else
   switch (pt) {
     case 12:
       return NOTOSANS_12_FONT_ID;
@@ -555,4 +555,5 @@ int CrossPointSettings::getReaderFontId(const uint8_t pointSize) const {
     default:
       return NOTOSANS_14_FONT_ID;
   }
+#endif
 }

@@ -118,12 +118,6 @@ EpdFont captionItalic(&atelier_caption_italic);
 EpdFontFamily captionFamily(8, &captionFace, nullptr, &captionItalic);
 EpdFont headingFace(&atelier_serif);
 EpdFontFamily headingFamily(18, &headingFace);
-EpdFont notosans14RegularFont(&notosans_14_regular);
-EpdFont notosans14BoldFont(&notosans_14_bold);
-EpdFont notosans14ItalicFont(&notosans_14_italic);
-EpdFont notosans14BoldItalicFont(&notosans_14_bolditalic);
-EpdFontFamily notosans14FontFamily(14, &notosans14RegularFont, &notosans14BoldFont, &notosans14ItalicFont,
-                                   &notosans14BoldItalicFont);
 #if FREEINK_DEVICE_EEGO_A4
 EpdFont literata14RegularFont(&literata_14_regular);
 EpdFont literata14BoldFont(&literata_14_bold);
@@ -131,26 +125,15 @@ EpdFont literata14ItalicFont(&literata_14_italic);
 EpdFont literata14BoldItalicFont(&literata_14_bolditalic);
 EpdFontFamily literata14FontFamily(14, &literata14RegularFont, &literata14BoldFont, &literata14ItalicFont,
                                    &literata14BoldItalicFont);
+#else
+EpdFont notosans14RegularFont(&notosans_14_regular);
+EpdFont notosans14BoldFont(&notosans_14_bold);
+EpdFont notosans14ItalicFont(&notosans_14_italic);
+EpdFont notosans14BoldItalicFont(&notosans_14_bolditalic);
+EpdFontFamily notosans14FontFamily(14, &notosans14RegularFont, &notosans14BoldFont, &notosans14ItalicFont,
+                                   &notosans14BoldItalicFont);
 #endif
 #ifndef OMIT_FONTS
-EpdFont notosans12RegularFont(&notosans_12_regular);
-EpdFont notosans12BoldFont(&notosans_12_bold);
-EpdFont notosans12ItalicFont(&notosans_12_italic);
-EpdFont notosans12BoldItalicFont(&notosans_12_bolditalic);
-EpdFontFamily notosans12FontFamily(12, &notosans12RegularFont, &notosans12BoldFont, &notosans12ItalicFont,
-                                   &notosans12BoldItalicFont);
-EpdFont notosans16RegularFont(&notosans_16_regular);
-EpdFont notosans16BoldFont(&notosans_16_bold);
-EpdFont notosans16ItalicFont(&notosans_16_italic);
-EpdFont notosans16BoldItalicFont(&notosans_16_bolditalic);
-EpdFontFamily notosans16FontFamily(16, &notosans16RegularFont, &notosans16BoldFont, &notosans16ItalicFont,
-                                   &notosans16BoldItalicFont);
-EpdFont notosans18RegularFont(&notosans_18_regular);
-EpdFont notosans18BoldFont(&notosans_18_bold);
-EpdFont notosans18ItalicFont(&notosans_18_italic);
-EpdFont notosans18BoldItalicFont(&notosans_18_bolditalic);
-EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFont, &notosans18ItalicFont,
-                                   &notosans18BoldItalicFont);
 #if FREEINK_DEVICE_EEGO_A4
 EpdFont literata12RegularFont(&literata_12_regular);
 EpdFont literata12BoldFont(&literata_12_bold);
@@ -170,6 +153,25 @@ EpdFont literata18ItalicFont(&literata_18_italic);
 EpdFont literata18BoldItalicFont(&literata_18_bolditalic);
 EpdFontFamily literata18FontFamily(18, &literata18RegularFont, &literata18BoldFont, &literata18ItalicFont,
                                    &literata18BoldItalicFont);
+#else
+EpdFont notosans12RegularFont(&notosans_12_regular);
+EpdFont notosans12BoldFont(&notosans_12_bold);
+EpdFont notosans12ItalicFont(&notosans_12_italic);
+EpdFont notosans12BoldItalicFont(&notosans_12_bolditalic);
+EpdFontFamily notosans12FontFamily(12, &notosans12RegularFont, &notosans12BoldFont, &notosans12ItalicFont,
+                                   &notosans12BoldItalicFont);
+EpdFont notosans16RegularFont(&notosans_16_regular);
+EpdFont notosans16BoldFont(&notosans_16_bold);
+EpdFont notosans16ItalicFont(&notosans_16_italic);
+EpdFont notosans16BoldItalicFont(&notosans_16_bolditalic);
+EpdFontFamily notosans16FontFamily(16, &notosans16RegularFont, &notosans16BoldFont, &notosans16ItalicFont,
+                                   &notosans16BoldItalicFont);
+EpdFont notosans18RegularFont(&notosans_18_regular);
+EpdFont notosans18BoldFont(&notosans_18_bold);
+EpdFont notosans18ItalicFont(&notosans_18_italic);
+EpdFont notosans18BoldItalicFont(&notosans_18_bolditalic);
+EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFont, &notosans18ItalicFont,
+                                   &notosans18BoldItalicFont);
 #endif
 
 #endif  // OMIT_FONTS
@@ -800,18 +802,20 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(ATELIER_SERIF_FONT_ID, headingFamily);
   renderer.insertFont(ATELIER_TITLE_FONT_ID, titleFamily);
   renderer.insertFont(ATELIER_CAPTION_FONT_ID, captionFamily);
-  renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily);
 #if FREEINK_DEVICE_EEGO_A4
   renderer.insertFont(LITERATA_14_FONT_ID, literata14FontFamily);
+#else
+  renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily);
 #endif
 #ifndef OMIT_FONTS
-  renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily);
-  renderer.insertFont(NOTOSANS_16_FONT_ID, notosans16FontFamily);
-  renderer.insertFont(NOTOSANS_18_FONT_ID, notosans18FontFamily);
 #if FREEINK_DEVICE_EEGO_A4
   renderer.insertFont(LITERATA_12_FONT_ID, literata12FontFamily);
   renderer.insertFont(LITERATA_16_FONT_ID, literata16FontFamily);
   renderer.insertFont(LITERATA_18_FONT_ID, literata18FontFamily);
+#else
+  renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily);
+  renderer.insertFont(NOTOSANS_16_FONT_ID, notosans16FontFamily);
+  renderer.insertFont(NOTOSANS_18_FONT_ID, notosans18FontFamily);
 #endif
 #endif  // OMIT_FONTS
 #if CROSSPOINT_HIRES_UI_ICONS

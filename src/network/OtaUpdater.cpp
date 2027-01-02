@@ -164,6 +164,10 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
       },
       otaFetchOptions());
   if (!fetchOk) {
+    if (HttpDownloader::lastStatus() == 404) {
+      LOG_INF("OTA", "No update manifest is published");
+      return NO_UPDATE;
+    }
     LOG_ERR("OTA", "Verified manifest fetch failed (HTTP %d)", HttpDownloader::lastStatus());
     return HTTP_ERROR;
   }

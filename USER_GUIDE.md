@@ -121,7 +121,7 @@ In Lyra, reading starts directly below the status strip. Your status bar prefere
 
 In Lyra, open **Text Settings** in the reader menu or tap the center of an EPUB page and choose **T** on the toolbar. The bottom panel previews a passage from the current page. If the page has no text, the reader uses a translated sample.
 
-- Tap **Font** to choose a family. Noto Sans is built in at 12, 14, 16 and 18 pt; the A4 also includes Literata at those sizes. Tap a slider or drag its handle to change font size or line spacing. Changes save when you lift your finger.
+- Tap **Font** to choose a family. The A4 uses Literata by default and includes it at 12, 14, 16 and 18 pt. Other targets include Noto Sans at those sizes. Tap a slider or drag its handle to change font size or line spacing. Changes save when you lift your finger.
 - Use **Text weight** to choose **Regular**, **Medium** or **Heavy**. With buttons, select the row and press **Confirm** to choose a level. In any theme, open **Text Settings → Layout → Text weight** to change the same setting. It applies to the preview and to book text across restarts. It thickens the strokes within each letter, so line breaks and page numbers stay the same. Fine details can fill in at small sizes. Choose **Regular** to restore the original strokes.
 - Choose a margin preset or tap **Margins** for the full range. Tap **Show** or **Hide** for images, or tap **EPUB images** for all modes, including placeholders and black and white.
 - Tap **Aa** for the advanced tabs. With buttons, move the focus and press **Confirm** to open the selected control.
@@ -220,9 +220,9 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 
 ### 3.6 Settings
 
-Tap the heading to go back. Lyra starts with **Display**, **Controls**, **Sync**, **Import books**, **System**, **Connectivity** and **Firmware**. Other themes also offer **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. **Firmware** shows the Lemur.ink wordmark, installed software version and device information. On EEGO Reader A4, it also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.** Available controls depend on the hardware.
+Tap the heading to go back. Lyra starts with **Display**, **Controls**, **Sync**, **Import books**, **System**, **Connectivity** and **Firmware**. Other themes also offer **Reader**, **Library** and **Browse Files**. Refresh the index from Library settings. Connectivity keeps account, OPDS and plugin management. **Firmware** shows the Lemur.ink wordmark, installed software version and device information. On the supported frontlit A4 release, **Check for Updates** on this screen checks for and installs a verified network update. On EEGO Reader A4, the screen also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.** Available controls depend on the hardware.
 
-Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), and firmware updates. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
+Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility and Clock (where available). Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
 #### 3.6.1 Display
 
@@ -272,8 +272,8 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 
 - **Reader Font Family**: Choose the font used for reading:
   
-  - "Noto Sans" (default) - Google's sans-serif font
-  - "Literata" (A4) - A screen-optimized serif
+  - "Literata" (A4 default) - A screen-optimized serif
+  - "Noto Sans" (other targets) - Google's sans-serif font
   - Installed SD card families
 
 - **Reader Font Size**: Choose a point size. The built-in families offer 12, 14, 16, and 18 pt. Direct TTF/OTF/TTC fonts offer every whole point size from 8 pt up to a device-dependent maximum. A `.cpfont` family offers the sizes installed for that family.
@@ -390,7 +390,7 @@ Older settings carry over when you update: your old tap page-turn choices become
 
 - **Refresh Library** (other themes: **Settings → Library**): Rescan the SD card for books while preserving the arrival history of books already in the index. On touch devices in Lyra, hold the Library heading instead.
 
-- **Firmware updates** — The scoped stable frontlit A4 release offers a manual network update check with verified HTTPS, device/layout checks and first-boot rollback. Other profiles retain the upstream SD picker without public network updates. Do not select an unverified image. Review [installation and recovery requirements](FLASHING.md) first.
+- **Firmware updates** — On the scoped stable frontlit A4 release, **Settings → Firmware → Check for Updates** offers a manual network update check with verified HTTPS, device/layout checks and first-boot rollback. No published manifest, no matching entry and an up-to-date version show **No new updates available**. Other profiles retain the upstream SD picker without public network updates. Do not select an unverified image. Review [installation and recovery requirements](FLASHING.md) first.
 
 - **Plugins** (**Settings → Connectivity**): Enable or disable SD-card plugins. Clean installs start disabled; upgrades with existing plugins are kept enabled automatically. Disabling plugins leaves all plugin files on the SD card but stops plugin discovery and execution until they are enabled again.
   - Enabling plugins immediately adds **Plugins** to the Home screen, even when no plugins are installed yet. Sideloaded SD-card plugins work without Plugin Hub.
@@ -627,7 +627,7 @@ When using **Cover**, two additional settings apply:
 
 For book text, Noto Serif and OpenDyslexic are optional SD card fonts. Install `NotoSerif` to use
 the former built-in serif family. On upgrade, an existing Noto Serif selection
-uses `NotoSerif` if installed; otherwise, the reader switches to Noto Sans. After
+uses `NotoSerif` if installed; otherwise, the reader switches to its built-in family. After
 installing the family later, select it in the reader's **Text Settings → Font**.
 
 CrossPoint loads additional fonts from the SD card. Custom fonts can add Chinese, Japanese, Korean, and other scripts that the built-in reader fonts lack. If your device have external RAM, you can copy `.ttf`, `.otf`, and `.ttc` files directly. Otherwise, use `.cpfont` files made from those fonts. 
@@ -636,7 +636,7 @@ There are three ways to install fonts:
 
 1. **Download from device (themes with a Reader section):** Go to **Settings → Reader → Manage Fonts**, browse the available font families, and select one to download over Wi-Fi. In Lyra, use the web upload or manual copy below instead.
 2. **Upload via web interface:** While in **File Transfer** mode, open the web UI and use the **Fonts** tab to upload `.cpfont` files. If your device has external RAM, the Fonts tab also accepts `.ttf` and `.otf` files. Choose the folder that contains the font family's files; the picker selects folders, not single files. The Fonts tab does not accept `.ttc` files; on devices with external RAM, copy those to the SD card instead (see item 3).
-3. **Manual SD card copy:** Copy `.cpfont` families from the [crosspoint-fonts repository](https://github.com/crosspoint-reader/crosspoint-fonts) to `/.fonts/` or `/fonts/`. If your device have external RAM, you can also copy TTF/OTF/TTC files there without conversion.
+3. **Manual SD card copy:** Copy `.cpfont` families from [lemur.ink/fonts](https://lemur.ink/fonts/) or the [crosspoint-fonts repository](https://github.com/crosspoint-reader/crosspoint-fonts) to `/.fonts/` or `/fonts/`. If your device have external RAM, you can also copy TTF/OTF/TTC files there without conversion.
 
 Once installed, custom fonts appear in the reader's **Text Settings → Font**.
 
