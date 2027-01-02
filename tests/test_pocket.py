@@ -99,6 +99,29 @@ class PocketTests(unittest.TestCase):
         public = Path("platformio.ini").read_text().split("[env:eego_a4-public_release]", 1)[1].split("[env:", 1)[0]
         self.assertIn("-DPOCKETINK_PUBLIC_RELEASE=1", public)
 
+    def test_factory_asset_is_indexed_and_checked(self):
+        d = pocket.DEVICES["eego"]
+        data = b"factory release image"
+        name = "pocketink-v0.1.1-eegoread-a4"
+        header = bytes(fw.APP)
+        layout = dict(offset=fw.APP, capacity=fw.LIMIT, table=fw.sha(header[0x8000:0x8c00]),
+                      selector=fw.sha(header[0xe000:fw.APP]), boot=fw.sha(header[:0x8000]))
+        manifest = dict(device=d["id"], board=d["board"], chip=d["chip"], version="0.1.1", channel="stable",
+                        binary=name + ".bin", factory=name + "-factory.bin", manifest=name + ".json",
+                        size=len(data), sha256=fw.sha(data), layout=layout)
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / manifest["binary"]).write_bytes(data)
+            (root / manifest["factory"]).write_bytes(header + data)
+            (root / manifest["manifest"]).write_text(json.dumps(manifest))
+            with patch("firmware.verify_image"), patch("firmware.check_layout"):
+                fw.index(root)
+            self.assertEqual(json.loads((root / "catalog.json").read_text())[0]["factory"], manifest["factory"])
+            (root / manifest["factory"]).write_bytes(b"x" + header[1:] + data)
+            with patch("firmware.verify_image"), patch("firmware.check_layout"):
+                with self.assertRaisesRegex(ValueError, "unsupported layout"):
+                    fw.index(root)
+
     def test_enabled_ota_manifest_excludes_other_devices_and_channels(self):
         a4 = dict(pocket.DEVICES["eego"], hardware=True)
         other = dict(pocket.DEVICES["metalio"], hardware=True)

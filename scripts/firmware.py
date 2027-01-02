@@ -53,6 +53,13 @@ def check_layout(layout):
             "Unverified boot, partition table or OTA selector")
 
 
+def check_factory(factory, data, layout):
+    require(len(factory) == APP + len(data) and factory[APP:] == data,
+            "Factory image differs from application")
+    require(sha(factory[:0x8000]) == layout["boot"] and sha(factory[0x8000:0x8c00]) == layout["table"]
+            and sha(factory[0xe000:APP]) == layout["selector"], "Factory image has an unsupported layout")
+
+
 def approved(d, tag=None):
     eligible = all(d[field] is True for field in ("hardware", "build", "simulated"))
     if tag is None:
@@ -80,6 +87,7 @@ def inspect(d, env, version=None):
     layout = {"offset": APP, "capacity": LIMIT, "table": sha(table), "boot": sha(factory[:0x8000]),
               "selector": sha(factory[0xe000:APP])}
     check_layout(layout)
+    check_factory(factory, data, layout)
     return data, dict(device=d["id"], board=d["board"], chip=d["chip"], version=version,
                       layout=layout, size=len(data), sha256=sha(data))
 
@@ -96,6 +104,9 @@ def package(d, env, dest, tag=None):
                 upstream=CATALOG["upstream"], compatibility=d["notes"], requirements=CATALOG["requirements"])
     dest.mkdir(exist_ok=True, parents=True)
     (dest / meta["binary"]).write_bytes(data)
+    if d["key"] == "eego":
+        meta["factory"] = name + "-factory.bin"
+        (dest / meta["factory"]).write_bytes((Path(".pio/build") / env / "firmware.factory.bin").read_bytes())
     (dest / meta["manifest"]).write_text(json.dumps(meta, indent=2) + "\n")
     (dest / (name + ".sha256")).write_text(meta["sha256"] + "  " + meta["binary"] + "\n")
     print(meta["binary"], meta["sha256"])
@@ -122,10 +133,15 @@ def index(root, private_trial=False):
         verify_image(data, d, m["version"])
         require(sha(data) == m["sha256"] and len(data) == m["size"], "Bad digest or size")
         check_layout(m["layout"])
+        if "factory" in m:
+            require(m["factory"] == name + "-factory.bin", "Unsafe factory artifact name")
+            check_factory((root / m["factory"]).read_bytes(), data, m["layout"])
         entries.append(m)
         if private_entry or public_entry:
             ota_entries.append(m)
-    require({p.name for p in root.glob("*.bin")} == {m["binary"] for m in entries}, "Orphan firmware binary")
+    require({p.name for p in root.glob("*.bin")} ==
+            {asset for m in entries for asset in (m["binary"], m.get("factory")) if asset},
+            "Orphan firmware binary")
     root.mkdir(exist_ok=True, parents=True)
     entries.sort(key=lambda m: list(map(int, re.findall(r"\d+", m["version"]))), reverse=True)
     ota_entries.sort(key=lambda m: list(map(int, re.findall(r"\d+", m["version"]))), reverse=True)
