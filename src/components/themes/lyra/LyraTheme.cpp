@@ -611,13 +611,23 @@ void action(const GfxRenderer& r, Rect a, UIIcon icon, const char* label, bool f
   if (focused) r.fillRect(mid - width / 2, a.y + a.height - 12, width, 4);
 }
 
-void progress(const GfxRenderer& r, Rect a, int percent) {
+void progress(const GfxRenderer& r, Rect a, int percent, bool tailStripes) {
   if (percent < 0 || a.width <= 0) return;
   r.fillRectDither(a.x, a.y, a.width, a.height, Color::LightGray);
-  if (a.height > a.width)
-    r.fillRect(a.x, a.y, a.width, a.height * percent / 100);
+  const bool vertical = a.height > a.width;
+  const int filled = (vertical ? a.height : a.width) * percent / 100;
+  if (vertical)
+    r.fillRect(a.x, a.y, a.width, filled);
   else
-    r.fillRect(a.x, a.y, a.width * percent / 100, a.height);
+    r.fillRect(a.x, a.y, filled, a.height);
+  if (!tailStripes) return;
+  for (int offset = 8; offset < filled; offset += 16) {
+    const int band = std::min(5, filled - offset);
+    if (vertical)
+      r.fillRect(a.x, a.y + offset, a.width, band, false);
+    else
+      r.fillRect(a.x + offset, a.y, band, a.height, false);
+  }
 }
 
 int shelfTitle(const GfxRenderer& r, Rect line, const char* title, int font) {

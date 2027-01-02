@@ -65,8 +65,12 @@ void compare(int orientation, int rotation, bool twoBit, Plane plane, bool state
         return (bitmap[pos / 8] >> (7 - pos % 8)) & 1;
       };
       int coverage = sample(source);
-      if (weight && gx) coverage = std::max(coverage, sample(source - 1));
-      if (weight == 2 && gy) coverage = std::max(coverage, sample(source - width));
+      if (weight) {
+        const int horizontal = weight == 1 ? 128 : 256;
+        const int vertical = horizontal / 2;
+        if (gx) coverage = std::max(coverage, (sample(source - 1) * horizontal + 128) >> 8);
+        if (gy) coverage = std::max(coverage, (sample(source - width) * vertical + 128) >> 8);
+      }
       bool draw = false;
       bool black = state;
       if (twoBit) {

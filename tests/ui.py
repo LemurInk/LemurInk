@@ -54,6 +54,8 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
             assert "Fetching remote progress" in text
         if name == "weight":
             assert json.loads((cache / "settings.json").read_text())["textWeight"] == 2
+        if name == "literata":
+            assert json.loads((cache / "settings.json").read_text())["fontFamily"] == 3
         if name == "opds-add":
             assert "Add Server" in text.rsplit("SCREEN: ", 1)[-1]
             assert not (cache/"opds.json").exists() or not json.loads((cache/"opds.json").read_text())["servers"]
@@ -165,6 +167,17 @@ def reading(key, language):
         CROSSPOINT_SIM_SCREENSHOTS="0:sleep.bmp",
         CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_WAKE="1000:SHOT:wake.bmp;1500:QUIT")
     assert "silver | on" in (out/key/language/"sleep-book/serial.log").read_text().split("Entering activity: EpubReader")[-1]
+    with Image.open(out/key/language/"sleep-book/sleep.png") as image:
+        bottom = image.convert("L").crop((0, image.height * 9 // 10, image.width, image.height))
+        assert bottom.histogram()[0] > 50
+        assert bottom.crop((0, 0, 2, bottom.height)).getextrema() == (255, 255)
+        assert bottom.crop((bottom.width - 2, 0, bottom.width, bottom.height)).getextrema() == (255, 255)
+        if key == "eego":
+            assert image.convert("L").crop((180, 555, 390, 563)).getextrema() == (0, 255)
+        header = Image.eval(image.convert("L").crop((0, 0, image.width, 120)), lambda p: 255 - p)
+        bounds = header.getbbox()
+        assert bounds and bounds[2] - bounds[0] >= 160
+        assert abs((bounds[0] + bounds[2]) / 2 - image.width / 2) <= 2
     for case, current, expected in [("empty", None, "Dodaj" if pl else "Add books"),
                                     ("removed", "Gone.epub", "Brak" if pl else "Book missing")]:
         run(key, case, "600:SHOT:home.bmp;850:QUIT", [expected, "Biblioteka" if pl else "Library"],
@@ -263,6 +276,11 @@ def typography(key, language):
                 return image.crop((45,145,505,bottom)).histogram()[0]
         assert ink("light",275) < ink("medium",275) < ink("heavy",275)
         assert ink("normal",650) < ink("changed",650) == ink("restart",650)
+        run(key, "literata", "400:TAP:95,700;1200:SHOT:restart.bmp;1600:TAP:280,390;2000:TAP:275,720;2800:QUIT",
+            ["Entering activity: EpubReader", "Literata", "Mara"], ["family", "panel", "restart"],
+            launches=[enter+"1950:TAP:450,350;2550:TAP:150,480;3050:SHOT:family.bmp;"
+                      "3350:TAP:45,82;3950:SHOT:panel.bmp;4250:TAP:270,175;4950:HOME;5950:QUIT"],
+            setup=lambda c:books(c,TRAIN), language=language)
         applied = ["16 pt", "1,6×" if pl else "1.6×", "20 px", "Ramki" if pl else "Placeholder"]
         # Drag from the outer half of the thumb at the minimum size.
         edits = (enter+"1700:TAP:107,434;2050:SWIPE:98,434,345,434,300;2650:TAP:390,506;3150:TAP:370,570;"

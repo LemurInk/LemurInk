@@ -7,7 +7,7 @@ PocketInk is an independent fork of CrossPoint for FreeInk-based E-Ink readers. 
 - Keep hardware in the HAL and SDK. Reuse reader, UI and storage code. Scope PocketInk changes to branding, tools, approved device definitions and update policy. Update the shared catalog and test evidence together.
 - Run `make test`, `make test-ui`, `make lint` and relevant device builds. Check the real image with scripts/firmware.py. Review generated screens before changing golden hashes.
 - AI assistants must inspect the current diff, preserve user work, document failures and obtain explicit approval before a physical write, push, publication, deployment, DNS change or destructive operation. Never force-push, erase a chip, modify eFuses or bypass locked programming. Do not call aiding for automatic completion notifications.
-- Follow [USB safety](FLASHING.md) and [release gates](RELEASING.md). Physical verification requires human evidence. Keep unverified devices out of public releases and leave OTA disabled.
+- Follow [USB safety](FLASHING.md) and [release gates](RELEASING.md). Physical verification requires human evidence. Keep unverified devices out of public releases and OTA disabled unless the owner explicitly approves a version-scoped exception recorded in the catalog and release gates.
 
 The following inherited guidance applies to the CrossPoint firmware. PocketInk project instructions and explicit user instructions govern the fork.
 

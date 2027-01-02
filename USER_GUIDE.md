@@ -121,7 +121,7 @@ In Lyra, reading starts directly below the status strip. Your status bar prefere
 
 In Lyra, open **Text Settings** in the reader menu or tap the center of an EPUB page and choose **T** on the toolbar. The bottom panel previews a passage from the current page. If the page has no text, the reader uses a translated sample.
 
-- Tap **Font** to choose a family. Tap a slider or drag its handle to change font size or line spacing. Changes save when you lift your finger.
+- Tap **Font** to choose a family. Noto Sans is built in at 12, 14, 16 and 18 pt; the A4 also includes Literata at those sizes. Tap a slider or drag its handle to change font size or line spacing. Changes save when you lift your finger.
 - Use **Text weight** to choose **Regular**, **Medium** or **Heavy**. With buttons, select the row and press **Confirm** to choose a level. In any theme, open **Text Settings → Layout → Text weight** to change the same setting. It applies to the preview and to book text across restarts. It thickens the strokes within each letter, so line breaks and page numbers stay the same. Fine details can fill in at small sizes. Choose **Regular** to restore the original strokes.
 - Choose a margin preset or tap **Margins** for the full range. Tap **Show** or **Hide** for images, or tap **EPUB images** for all modes, including placeholders and black and white.
 - Tap **Aa** for the advanced tabs. With buttons, move the focus and press **Confirm** to open the selected control.
@@ -273,9 +273,10 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 - **Reader Font Family**: Choose the font used for reading:
   
   - "Noto Sans" (default) - Google's sans-serif font
+  - "Literata" (A4) - A screen-optimized serif
   - Installed SD card families
 
-- **Reader Font Size**: Choose a point size. The built-in font offers 12, 14, 16, and 18 pt. Direct TTF/OTF/TTC fonts offer every whole point size from 8 pt up to a device-dependent maximum. A `.cpfont` family offers the sizes installed for that family.
+- **Reader Font Size**: Choose a point size. The built-in families offer 12, 14, 16, and 18 pt. Direct TTF/OTF/TTC fonts offer every whole point size from 8 pt up to a device-dependent maximum. A `.cpfont` family offers the sizes installed for that family.
 
 - **Reader Line Spacing**: Space added between lines, as a percentage of font size: 0%, +10%, +20% (default), +30%, +45%, +60%, or +75%.
 
@@ -360,7 +361,7 @@ Side buttons, and Taps and gestures where supported by the device. See the
 
 - **Time to Auto-Sleep** (**Settings → Display**): Set the duration of inactivity before the device automatically goes to sleep; options are 1, 3, 5, 10 (default), 15 or 30 minutes.
 
-- **Wi-Fi Networks**: Connect to Wi-Fi networks for file transfers. Lemur.ink Wi-Fi updates are disabled.
+- **Wi-Fi Networks**: Connect to Wi-Fi networks for file transfers. The scoped stable frontlit A4 release also supports manual Lemur.ink OTA checks; other profiles leave network firmware updates disabled.
 
 - **Bluetooth Page Turner** (**Settings → Connectivity**): Enable Bluetooth, then open **Scan for Remotes** to connect a page turner. **Paired Remotes** lists saved remotes; selecting a row marked **Forget** removes it. Once connected, open **Map Buttons**, choose a page, chapter, Confirm, Back, reader menu, or clipping action, and press the remote button within 15 seconds. Release the button within 15 seconds: a hold of at least 0.7 seconds is mapped separately from its tap. If the remote never reports a release, learning waits 15 seconds and saves the press as a tap. Hold Confirm on an action, or long-press its row, to clear it. Back cancels learning or returns to the Bluetooth menu. Mapping is optional: without custom mappings, the default remote controls remain available. Each button gesture maps to one action; assigning it again replaces its previous action. Confirm and Back act like the device buttons while reading and in the reader list menu. Next/Previous Page navigate items while a reader menu is open and turn pages when it is closed. Bluetooth can also be toggled from the reader list menu or the toolbar’s **More** menu.
 
@@ -389,7 +390,7 @@ Older settings carry over when you update: your old tap page-turn choices become
 
 - **Refresh Library** (other themes: **Settings → Library**): Rescan the SD card for books while preserving the arrival history of books already in the index. On touch devices in Lyra, hold the Library heading instead.
 
-- **Firmware updates** — Lemur.ink disables network updates. The upstream SD picker remains available. Do not select an unverified image. Review [installation and recovery requirements](FLASHING.md) first.
+- **Firmware updates** — The scoped stable frontlit A4 release offers a manual network update check with verified HTTPS, device/layout checks and first-boot rollback. Other profiles retain the upstream SD picker without public network updates. Do not select an unverified image. Review [installation and recovery requirements](FLASHING.md) first.
 
 - **Plugins** (**Settings → Connectivity**): Enable or disable SD-card plugins. Clean installs start disabled; upgrades with existing plugins are kept enabled automatically. Disabling plugins leaves all plugin files on the SD card but stops plugin discovery and execution until they are enabled again.
   - Enabling plugins immediately adds **Plugins** to the Home screen, even when no plugins are installed yet. Sideloaded SD-card plugins work without Plugin Hub.

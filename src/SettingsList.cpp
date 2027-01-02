@@ -152,8 +152,8 @@ constexpr SettingDef SETTINGS_TABLE[] = {
     toggle(StrId::STR_NIGHT_MODE, &S::screenInverted, "screenInverted", StrId::STR_CAT_DISPLAY),
 
     // --- Reader ---
-    // Built-in font-family entry. Replaced per-call with a registry-aware
-    // version when SD fonts are installed.
+    // Built-in font-family entry. Replaced per-call with a device- and
+    // registry-aware version.
     choice(StrId::STR_FONT_FAMILY, &S::fontFamily, LABELS<StrId::STR_NOTO_SANS>, "fontFamily", StrId::STR_CAT_READER,
            TEXT_SETTINGS),
     // Placeholder: the selectable sizes depend on the active font family, so

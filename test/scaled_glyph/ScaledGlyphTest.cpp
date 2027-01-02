@@ -106,12 +106,12 @@ TEST(ScaledGlyph, WeightAcrossRowsAndRunBoundaries) {
   const auto ink = [](int x, int y) {
     EXPECT_GE(x, 0);
     EXPECT_GE(y, 0);
-    return x == 255 && y == 0 ? 2 : 0;
+    return x == 255 && y == 0 ? 3 : 0;
   };
   EXPECT_EQ(scaledGlyph::weightedLevel(ink, 0, 0, 2), 0);
   EXPECT_EQ(scaledGlyph::weightedLevel(ink, 256, 0, 0), 0);
   EXPECT_EQ(scaledGlyph::weightedLevel(ink, 256, 0, 1), 2);
-  EXPECT_EQ(scaledGlyph::weightedLevel(ink, 255, 1, 1), 0);
+  EXPECT_EQ(scaledGlyph::weightedLevel(ink, 255, 1, 1), 1);
   EXPECT_EQ(scaledGlyph::weightedLevel(ink, 255, 1, 2), 2);
   EXPECT_EQ(scaledGlyph::weightedLevel(ink, 256, 1, 2), 0);
 }

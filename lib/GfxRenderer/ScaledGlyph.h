@@ -11,8 +11,11 @@ namespace scaledGlyph {
 template <typename Level>
 inline int weightedLevel(const Level& sample, int x, int y, uint8_t weight) {
   int ink = sample(x, y);
-  if (weight && x) ink = std::max(ink, sample(x - 1, y));
-  if (weight == 2 && y) ink = std::max(ink, sample(x, y - 1));
+  if (!weight) return ink;
+  const int horizontal = weight == 1 ? 128 : 256;
+  const int vertical = horizontal / 2;
+  if (x) ink = std::max(ink, (sample(x - 1, y) * horizontal + 128) >> 8);
+  if (y) ink = std::max(ink, (sample(x, y - 1) * vertical + 128) >> 8);
   return ink;
 }
 

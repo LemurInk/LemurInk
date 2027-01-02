@@ -7,7 +7,7 @@ The original SHA-1 history starts from the official CrossPoint Reader develop tr
 
 After a new clone add the upstream remote if absent and initialize submodules recursively. Use SHA-1 for compatibility. Run `make upstream-check` to fetch develop without merging. The first pair counts commits unique to the catalog baseline and the fetched head. The next lines show incoming commits and tag references. The scheduled job only reports.
 
-Review candidate changes on a feature branch off develop. Check HAL signatures, third-party notices, partition tables, flags, generated strings and the simulator API. Keep PocketInk OTA disabled and the release matrix catalog-driven. Resolve changes through normal merges, run all checks, record the new baseline and reset verification flags where evidence is invalidated.
+Review candidate changes on a feature branch off develop. Check HAL signatures, third-party notices, partition tables, flags, generated strings and the simulator API. Keep PocketInk OTA limited to the catalog's scoped public/private policy and the release matrix catalog-driven. Resolve changes through normal merges, run all checks, record the new baseline and reset verification flags where evidence is invalidated.
 
 ## First push
 

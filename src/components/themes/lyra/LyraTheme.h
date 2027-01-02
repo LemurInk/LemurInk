@@ -139,7 +139,7 @@ void sectionDots(const GfxRenderer& renderer, Rect area);
 enum class Splash { Boot, Sleep, NoCard };
 void splash(const GfxRenderer& renderer, Splash kind, const char* message);
 void action(const GfxRenderer& renderer, Rect area, UIIcon icon, const char* label, bool focused);
-void progress(const GfxRenderer& renderer, Rect area, int percent);
+void progress(const GfxRenderer& renderer, Rect area, int percent, bool tailStripes = false);
 int shelfTitle(const GfxRenderer& renderer, Rect line, const char* title, int font);
 void cover(const GfxRenderer& renderer, Rect area, const std::string& thumbnail, const char* title = nullptr);
 }  // namespace Atelier

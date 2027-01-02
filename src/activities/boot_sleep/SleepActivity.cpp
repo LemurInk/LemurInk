@@ -126,6 +126,11 @@ constexpr StrId POCKETINK_MONTHS[] = {StrId::STR_MONTH_JANUARY, StrId::STR_MONTH
                                       StrId::STR_MONTH_JULY,    StrId::STR_MONTH_AUGUST,   StrId::STR_MONTH_SEPTEMBER,
                                       StrId::STR_MONTH_OCTOBER, StrId::STR_MONTH_NOVEMBER, StrId::STR_MONTH_DECEMBER};
 constexpr int POCKETINK_COVER_HEIGHT = 160;
+#if FREEINK_DEVICE_EEGO_A4
+constexpr int POCKETINK_DAY_FONT_ID = UI_12_FONT_ID;
+#else
+constexpr int POCKETINK_DAY_FONT_ID = ATELIER_TITLE_FONT_ID;
+#endif
 
 struct PocketInkSleepBook {
   std::string title;
@@ -147,8 +152,8 @@ void drawPocketInkSleepContent(const GfxRenderer& renderer, const PocketInkSleep
   const int cardTop = pageHeight * 53 / 100;
   const int cardHeight = 200;
 
-  Atelier::wordmark(renderer, left, top + 24, 150);
-  renderer.fillRect(left, top + 62, 26, 2);
+  Atelier::wordmark(renderer, left + (width - 210) / 2, top + 28, 210);
+  renderer.fillRect(left + width / 2 - 13, top + 62, 26, 2);
   const int lemurWidth = std::min(280, width * 3 / 5);
   Atelier::sleepingLemur(renderer, Rect{right - lemurWidth, top + 112, lemurWidth, lemurWidth * 150 / 280});
   if (date) {
@@ -157,7 +162,7 @@ void drawPocketInkSleepContent(const GfxRenderer& renderer, const PocketInkSleep
     snprintf(day, sizeof(day), "%d", date->tm_mday);
     int x = left;
     for (const char* digit = day; *digit; ++digit) {
-      x += renderer.drawScaledCodepoint(ATELIER_TITLE_FONT_ID, static_cast<uint32_t>(*digit), EpdFontFamily::REGULAR, x,
+      x += renderer.drawScaledCodepoint(POCKETINK_DAY_FONT_ID, static_cast<uint32_t>(*digit), EpdFontFamily::REGULAR, x,
                                         top + 224, 4 * 256);
     }
     char monthYear[64];
@@ -190,10 +195,12 @@ void drawPocketInkSleepContent(const GfxRenderer& renderer, const PocketInkSleep
     char percent[8];
     snprintf(percent, sizeof(percent), "%d%%", book.progress);
     const int percentWidth = renderer.getTextWidth(UI_10_FONT_ID, percent);
-    Atelier::progress(renderer, Rect{textX, cardTop + 148, textWidth - percentWidth - 12, 8}, book.progress);
+    Atelier::progress(renderer, Rect{textX, cardTop + 148, textWidth - percentWidth - 12, 8}, book.progress, true);
     renderer.drawText(UI_10_FONT_ID, left + width - 16 - percentWidth, cardTop + 141, percent);
   }
-  renderer.drawCenteredText(SMALL_FONT_ID, pageHeight - std::max(48, safeBottom + 28), tr(STR_PRESS_POWER_TO_WAKE));
+  const char* wakeText = tr(STR_PRESS_POWER_TO_WAKE);
+  const int wakeFont = renderer.getTextWidth(UI_10_FONT_ID, wakeText) <= pageWidth - 24 ? UI_10_FONT_ID : SMALL_FONT_ID;
+  renderer.drawCenteredText(wakeFont, pageHeight - std::max(48, safeBottom + 28), wakeText);
 }
 
 }  // namespace

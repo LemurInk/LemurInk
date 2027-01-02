@@ -5,6 +5,7 @@
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <HalDisplay.h>
+#include <HalFrontlight.h>
 #include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -233,7 +234,8 @@ void SettingsActivity::rebuildSettings() {
   addAction(SettingsSection::Network, StrId::STR_PLUGINS, SettingAction::Plugins);
 
 #if POCKETINK_OTA_ENABLED
-  addAction(SettingsSection::General, StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates);
+  if (Frontlight.present())
+    addAction(SettingsSection::General, StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates);
 #endif
   if (!BoardConfig::isPicco()) {
     addAction(SettingsSection::General, StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
@@ -504,6 +506,7 @@ void SettingsActivity::toggleSelectedSetting() {
       }
 #if POCKETINK_OTA_ENABLED
       case SettingAction::CheckForUpdates: {
+        if (!Frontlight.present()) break;
         auto activity = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInput);
         if (!activity) {
           LOG_ERR("SET", "OOM: OTA update (%u bytes)", static_cast<unsigned>(sizeof(OtaUpdateActivity)));

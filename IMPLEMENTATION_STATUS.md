@@ -1,6 +1,6 @@
 # PocketInk implementation status
 
-Local macOS arm64 verification on 2027-01-01. The A4 development artifacts use source commit 38cab7ad plus the reviewed release-metadata change; the other profile artifacts use 7bb430a6. Later changes cover diagnostics, CI, tests, documentation, web layout and private A4 OTA. The owner reports a successful private HTTPS update and a controlled rollback on the frontlit A4.
+Local macOS arm64 verification on 2027-01-02. The historical development artifacts listed below use source commit 38cab7ad plus the reviewed release-metadata change; the other profile artifacts use 7bb430a6. The reviewed v0.1.1 candidate adds typography, Literata, sleep-screen and scoped public-OTA changes with fresh host builds. The owner reports a successful v0.1.0 private HTTPS update and a controlled rollback on the frontlit A4.
 
 | Reader | Environment | Firmware | SDL | Physical | App bytes | SHA-256 prefix |
 | --- | --- | --- | --- | --- | ---: | --- |
@@ -23,6 +23,6 @@ The lightless A4 profile is the upstream model for the proposed Lite target. Exa
 
 ## Remaining gates
 
-Only the frontlit A4 has owner-reported OTA and rollback verification and the owner's scoped `v0.1.0` approval. Every other profile remains unverified. The full bench checklist is not claimed complete, and the [upstream licensing questions](licenses/README.md) remain disclosed with the release notices. Public OTA stays disabled. Only the A4 is eligible for the `v0.1.0` catalog through the version-scoped `approvedRelease` exception.
+Only the frontlit A4 has owner-reported v0.1.0 OTA and rollback verification and the owner's scoped `v0.1.1` approval. Every other profile remains unverified. The current candidate's full bench checklist is not claimed complete, and the [upstream licensing questions](licenses/README.md) remain disclosed with the release notices. Public OTA is enabled only for the stable frontlit A4 `v0.1.1` entry through the version-scoped `approvedRelease` and `publicOtaRelease` exceptions.
 
-The public GitHub repository contains PocketInk main and develop with hosted Actions. The tag ruleset and `firmware-release` approval environment are configured. There has been no GitHub Release, DNS change or Pages deployment from this OTA work. Use [the release gates](RELEASING.md) and [domain instructions](DOMAIN_SETUP.md) only after approval.
+The public GitHub repository contains PocketInk main and develop with hosted Actions. The tag ruleset and `firmware-release` approval environment are configured. PocketInk v0.1.0 was the first GitHub Release; v0.1.1 adds the scoped public A4 manifest. Website DNS and Pages deployment remain separate. Use [the release gates](RELEASING.md) and [domain instructions](DOMAIN_SETUP.md) only after approval.

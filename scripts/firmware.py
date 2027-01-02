@@ -103,6 +103,8 @@ def package(d, env, dest, tag=None):
 
 def index(root, private_trial=False):
     entries = []
+    ota_entries = []
+    public_ota = False
     for path in sorted(root.glob("pocketink-*.json")):
         m = json.loads(path.read_text())
         d = next(d for d in DEVICES.values() if d["id"] == m["device"])
@@ -110,6 +112,9 @@ def index(root, private_trial=False):
         match = TAG.fullmatch(tag)
         eligible = approved(d, tag) or (private_trial and d["key"] == "eego" and m["channel"] == "stable")
         require(match and (match[2] or "stable") == m["channel"] and eligible, "Unapproved release")
+        private_entry = private_trial and d["key"] == "eego" and m["channel"] == "stable"
+        public_entry = m["channel"] == "stable" and d.get("publicOtaRelease") == tag
+        public_ota = public_ota or public_entry
         name = f"pocketink-{tag}-{d['id']}"
         require(path.name == m["manifest"] == name + ".json" and m["binary"] == name + ".bin"
                 and m["chip"] == d["chip"] and m["board"] == d["board"], "Manifest mismatch")
@@ -118,13 +123,17 @@ def index(root, private_trial=False):
         require(sha(data) == m["sha256"] and len(data) == m["size"], "Bad digest or size")
         check_layout(m["layout"])
         entries.append(m)
+        if private_entry or public_entry:
+            ota_entries.append(m)
     require({p.name for p in root.glob("*.bin")} == {m["binary"] for m in entries}, "Orphan firmware binary")
     root.mkdir(exist_ok=True, parents=True)
     entries.sort(key=lambda m: list(map(int, re.findall(r"\d+", m["version"]))), reverse=True)
+    ota_entries.sort(key=lambda m: list(map(int, re.findall(r"\d+", m["version"]))), reverse=True)
     (root / "catalog.json").write_text(json.dumps(entries, indent=2) + "\n")
     channels = ("stable",) if private_trial else ("stable", "beta")
-    (root / "ota.json").write_text(json.dumps({"enabled": private_trial, "releases": [
-        m for m in entries if m["channel"] in channels]}, indent=2) + "\n")
+    ota_enabled = private_trial or public_ota
+    ota_releases = ota_entries if ota_enabled else [m for m in entries if m["channel"] in channels]
+    (root / "ota.json").write_text(json.dumps({"enabled": ota_enabled, "releases": ota_releases}, indent=2) + "\n")
 
 
 def private_trial(tag):
@@ -154,6 +163,8 @@ def release(tag):
         temp.flush()
         for env in dict.fromkeys(d["env"] for d in selected):
             target = "gh_release" if env == "default" else env + "-gh_release"
+            if env == "eego_a4":
+                target = "eego_a4-public_release"
             subprocess.run(["pio", "run", "--project-conf", temp.name, "-e", target], check=True)
             subprocess.run([sys.executable, "scripts/build_release_license.py", "--env", target,
                             "--repository", "LemurInk/LemurInk", "--output", dest / f"LICENSE-{env}.txt"], check=True)

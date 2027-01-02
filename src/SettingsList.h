@@ -35,6 +35,9 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
     const auto& families = registry->getFamilies();
     allStringValues.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
     allStringValues.push_back(I18N.get(StrId::STR_NOTO_SANS));
+#if FREEINK_DEVICE_EEGO_A4
+    allStringValues.push_back(I18N.get(StrId::STR_LITERATA));
+#endif
     std::transform(families.begin(), families.end(), std::back_inserter(allStringValues),
                    [](const SdCardFontFamilyInfo& f) { return f.name; });
   }
@@ -42,7 +45,11 @@ inline SettingInfo buildFontFamilySetting(const SdCardFontRegistry* registry) {
   SettingInfo s;
   s.nameId = StrId::STR_FONT_FAMILY;
   s.type = SettingType::ENUM;
+#if FREEINK_DEVICE_EEGO_A4
+  s.enumValues = {StrId::STR_NOTO_SANS, StrId::STR_LITERATA};
+#else
   s.enumValues = {StrId::STR_NOTO_SANS};
+#endif
   s.enumStringValues = std::move(allStringValues);
   s.key = "fontFamily";
   s.category = StrId::STR_CAT_READER;
@@ -394,7 +401,7 @@ inline SettingInfo buildParagraphIndentSetting() {
 }
 
 inline void buildFontOptions(SettingInfo& s, const SdCardFontRegistry* registry) {
-  if (s.nameId == StrId::STR_FONT_FAMILY && registry && registry->getFamilyCount() > 0) {
+  if (s.nameId == StrId::STR_FONT_FAMILY) {
     s = buildFontFamilySetting(registry);
   } else if (s.nameId == StrId::STR_FONT_SIZE) {
     // Unconditional: even with no SD fonts installed the sizes come from the

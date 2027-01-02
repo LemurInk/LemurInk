@@ -63,16 +63,63 @@ class PocketTests(unittest.TestCase):
             (root / manifest["binary"]).write_bytes(data)
             (root / manifest["manifest"]).write_text(json.dumps(manifest))
             with patch("firmware.verify_image"):
-                fw.index(root)
-                self.assertFalse(json.loads((root / "ota.json").read_text())["enabled"])
+                with self.assertRaisesRegex(ValueError, "Unapproved release"):
+                    fw.index(root)
                 fw.index(root, private_trial=True)
             ota = json.loads((root / "ota.json").read_text())
             self.assertTrue(ota["enabled"])
             self.assertEqual([m["device"] for m in ota["releases"]], [d["id"]])
-            (root / manifest["manifest"]).write_text(json.dumps(dict(manifest, version="0.1.1")))
+            (root / manifest["manifest"]).write_text(json.dumps(dict(manifest, version="0.1.2")))
             with self.assertRaisesRegex(ValueError, "Unapproved release"):
                 fw.index(root)
-            self.assertFalse(fw.approved(d, "v0.1.0-beta.1"))
+            self.assertFalse(fw.approved(d, "v0.1.1-beta.1"))
+
+    def test_public_ota_is_scoped_to_stable_a4_release(self):
+        d = pocket.DEVICES["eego"]
+        data = b"public release image"
+        name = "pocketink-v0.1.1-eegoread-a4"
+        manifest = dict(device=d["id"], board=d["board"], chip=d["chip"], version="0.1.1", channel="stable",
+                        binary=name + ".bin", manifest=name + ".json", size=len(data), sha256=fw.sha(data),
+                        layout=dict(offset=fw.APP, capacity=fw.LIMIT, table=fw.TABLE, selector=fw.SELECTOR,
+                                    boot="0" * 64))
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / manifest["binary"]).write_bytes(data)
+            (root / manifest["manifest"]).write_text(json.dumps(manifest))
+            with patch("firmware.verify_image"):
+                fw.index(root)
+            ota = json.loads((root / "ota.json").read_text())
+            self.assertTrue(ota["enabled"])
+            self.assertEqual([m["device"] for m in ota["releases"]], [d["id"]])
+        self.assertTrue(fw.approved(d, "v0.1.1"))
+        self.assertFalse(fw.approved(d, "v0.1.0"))
+        release = Path("platformio.ini").read_text().split("[env:eego_a4-gh_release]", 1)[1].split("[env:", 1)[0]
+        self.assertIn("-DPOCKETINK_OTA_ENABLED=1", release)
+        self.assertNotIn("-DPOCKETINK_PUBLIC_RELEASE=1", release)
+        public = Path("platformio.ini").read_text().split("[env:eego_a4-public_release]", 1)[1].split("[env:", 1)[0]
+        self.assertIn("-DPOCKETINK_PUBLIC_RELEASE=1", public)
+
+    def test_enabled_ota_manifest_excludes_other_devices_and_channels(self):
+        a4 = dict(pocket.DEVICES["eego"], hardware=True)
+        other = dict(pocket.DEVICES["metalio"], hardware=True)
+        specs = [(a4, "0.1.1", "stable", b"a4 stable"), (other, "0.1.1", "stable", b"other stable"),
+                 (a4, "0.1.1-beta.1", "beta", b"a4 beta")]
+        with tempfile.TemporaryDirectory() as work, patch.dict(fw.DEVICES, {"eego": a4, "metalio": other}):
+            root = Path(work)
+            for device, version, channel, data in specs:
+                name = f"pocketink-v{version}-{device['id']}"
+                manifest = dict(device=device["id"], board=device["board"], chip=device["chip"], version=version,
+                                channel=channel, binary=name + ".bin", manifest=name + ".json", size=len(data),
+                                sha256=fw.sha(data), layout=dict(offset=fw.APP, capacity=fw.LIMIT, table=fw.TABLE,
+                                                                selector=fw.SELECTOR, boot="0" * 64))
+                (root / manifest["binary"]).write_bytes(data)
+                (root / manifest["manifest"]).write_text(json.dumps(manifest))
+            with patch("firmware.verify_image"):
+                fw.index(root)
+            self.assertEqual(len(json.loads((root / "catalog.json").read_text())), 3)
+            ota = json.loads((root / "ota.json").read_text())
+            self.assertTrue(ota["enabled"])
+            self.assertEqual([(m["device"], m["channel"]) for m in ota["releases"]], [(a4["id"], "stable")])
 
     def test_protected(self):
         rom = Mock(CHIP_NAME="ESP32-S3", secure_download_mode=False)

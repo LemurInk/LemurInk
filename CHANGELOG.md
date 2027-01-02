@@ -1,5 +1,14 @@
 # PocketInk changes
 
+## v0.1.1 — 2027-01-02
+
+- Added fractional text-weight coverage for ordinary and scaled glyphs.
+- Added built-in Literata for the A4 in 12, 14, 16 and 18 pt, including Polish text and all four styles.
+- Refined the PocketInk sleep screen with a regular day numeral, a larger wake hint, striped-tail reading progress and a centered 210 px wordmark.
+- Enabled manual public OTA for the scoped stable frontlit A4 release. The manifest remains version- and device-scoped; beta, unattended updates and other profiles stay disabled.
+- Added a clear no-new-updates message for disabled, matching and up-to-date manifests.
+- Verified 13 Python tests, 1,464 native tests, simulator scenarios, all catalog firmware builds and local public-release packaging. Physical acceptance of this candidate remains a release follow-up.
+
 ## v0.1.0 — 2027-01-01
 
 - Added the PocketInk boot and default sleep mark, About version and local web identity.

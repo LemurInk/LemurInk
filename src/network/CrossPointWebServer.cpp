@@ -1488,9 +1488,8 @@ void CrossPointWebServer::handleSettingsPage() const {
 }
 
 void CrossPointWebServer::handleGetSettings() const {
-  // Pass the SD font registry so the fontFamily setting's enumStringValues
-  // includes SD-resident families — otherwise the web API only exposes the
-  // three built-in fonts.
+  // Pass the SD font registry so the fontFamily setting exposes the device's
+  // built-in families and any SD-resident families.
   std::vector<DictionaryEntry> dictionaries;
   DictionaryRegistry::discover(dictionaries);
   // ?keys=a,b returns only those settings, so a plugin need not read the whole list.
