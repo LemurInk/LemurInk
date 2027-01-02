@@ -1,4 +1,11 @@
-# PocketInk changes
+# LemurInk changes
+
+## v0.1.2 — 2027-01-02
+
+- Renamed GitHub releases and application artifacts to LemurInk. The v0.1.2 OTA manifest uses an identical PocketInk-named alias so v0.1.1 readers can update; the new OTA client accepts both prefixes for later releases.
+- Added the verified A4 factory image to the release package for browser-based first installation.
+- Added automatic factory-image fallback for incompatible apps and boot configurations, with two full-flash reads and explicit saved-backup confirmation before writing.
+- Physical acceptance of this candidate remains a release follow-up.
 
 ## v0.1.1 — 2027-01-02
 

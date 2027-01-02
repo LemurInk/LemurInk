@@ -1,4 +1,4 @@
-"""Validate PlatformIO output and package app-only PocketInk releases."""
+"""Validate PlatformIO output and package LemurInk releases."""
 import configparser
 import hashlib
 import json
@@ -96,7 +96,7 @@ def package(d, env, dest, tag=None):
     data, meta = inspect(d, env, tag[1:] if tag else None)
     channel = (TAG.fullmatch(tag)[2] or "stable") if tag else "development"
     label = re.sub(r"[^a-zA-Z0-9_.-]", "-", meta["version"])
-    name = f"pocketink-v{label}-{d['id']}"
+    name = f"lemurink-v{label}-{d['id']}"
     require(re.fullmatch(r"[a-zA-Z0-9_.-]+", name), "Unsafe artifact name")
     meta.update(channel=channel, binary=name + ".bin", manifest=name + ".json",
                 built=datetime.now(timezone.utc).isoformat(),
@@ -116,7 +116,7 @@ def index(root, private_trial=False):
     entries = []
     ota_entries = []
     public_ota = False
-    for path in sorted(root.glob("pocketink-*.json")):
+    for path in sorted(root.glob("lemurink-*.json")):
         m = json.loads(path.read_text())
         d = next(d for d in DEVICES.values() if d["id"] == m["device"])
         tag = "v" + m["version"]
@@ -126,7 +126,7 @@ def index(root, private_trial=False):
         private_entry = private_trial and d["key"] == "eego" and m["channel"] == "stable"
         public_entry = m["channel"] == "stable" and d.get("publicOtaRelease") == tag
         public_ota = public_ota or public_entry
-        name = f"pocketink-{tag}-{d['id']}"
+        name = f"lemurink-{tag}-{d['id']}"
         require(path.name == m["manifest"] == name + ".json" and m["binary"] == name + ".bin"
                 and m["chip"] == d["chip"] and m["board"] == d["board"], "Manifest mismatch")
         data = (root / m["binary"]).read_bytes()
@@ -138,10 +138,16 @@ def index(root, private_trial=False):
             check_factory((root / m["factory"]).read_bytes(), data, m["layout"])
         entries.append(m)
         if private_entry or public_entry:
-            ota_entries.append(m)
+            ota_entry = m
+            if tag == "v0.1.2" and d["key"] == "eego":
+                # v0.1.1 accepts only pocketink-v; v0.1.2 accepts both prefixes.
+                legacy = f"pocketink-{tag}-{d['id']}.bin"
+                (root / legacy).write_bytes(data)
+                ota_entry = dict(m, binary=legacy)
+            ota_entries.append(ota_entry)
     require({p.name for p in root.glob("*.bin")} ==
-            {asset for m in entries for asset in (m["binary"], m.get("factory")) if asset},
-            "Orphan firmware binary")
+            {asset for m in entries for asset in (m["binary"], m.get("factory")) if asset} |
+            {m["binary"] for m in ota_entries}, "Orphan firmware binary")
     root.mkdir(exist_ok=True, parents=True)
     entries.sort(key=lambda m: list(map(int, re.findall(r"\d+", m["version"]))), reverse=True)
     ota_entries.sort(key=lambda m: list(map(int, re.findall(r"\d+", m["version"]))), reverse=True)

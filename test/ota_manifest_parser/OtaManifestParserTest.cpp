@@ -12,8 +12,7 @@ const char kSelector[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 const char kSha[] = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const char kOtherTable[] = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
 const char kOtherSelector[] = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
-const OtaManifestParser::Identity kIdentity{"eegoread-a4", "eego_a4", "ESP32-S3", 0x10000, 0x640000,
-                                            kTable,         kSelector};
+const OtaManifestParser::Identity kIdentity{"eegoread-a4", "eego_a4", "ESP32-S3", 0x10000, 0x640000, kTable, kSelector};
 
 std::string manifest(const char* enabled = "true", const char* channel = "stable") {
   return std::string(R"({"enabled":)") + enabled + R"(,"releases":[{
@@ -21,12 +20,14 @@ std::string manifest(const char* enabled = "true", const char* channel = "stable
     "board":"eego_a4",
     "chip":"ESP32-S3",
     "version":"0.1.0",
-    "channel":")" + channel + R"(",
+    "channel":")" +
+         channel + R"(",
     "binary":"pocketink-v0.1.0-eegoread-a4.bin",
     "size":5545616,
-    "sha256":")" + kSha + R"(",
-    "layout":{"offset":65536,"capacity":6553600,"table":")" + kTable + R"(","selector":")" +
-         kSelector + R"(","boot":"ignored-by-selection"}
+    "sha256":")" +
+         kSha + R"(",
+    "layout":{"offset":65536,"capacity":6553600,"table":")" +
+         kTable + R"(","selector":")" + kSelector + R"(","boot":"ignored-by-selection"}
   }]})";
 }
 
@@ -56,6 +57,20 @@ TEST(OtaManifestParser, SelectsStableA4WithArbitraryChunking) {
   }
 }
 
+TEST(OtaManifestParser, AcceptsLemurInkBinaryName) {
+  std::string json = manifest();
+  const std::string legacy = "pocketink-v0.1.0-eegoread-a4.bin";
+  const std::string current = "lemurink-v0.1.0-eegoread-a4.bin";
+  const size_t at = json.find(legacy);
+  ASSERT_NE(at, std::string::npos);
+  json.replace(at, legacy.size(), current);
+  OtaManifestParser parser(kIdentity);
+  feedBytes(parser, json);
+  ASSERT_TRUE(parser.valid());
+  ASSERT_TRUE(parser.foundUpdate());
+  EXPECT_STREQ(parser.getBinary(), current.c_str());
+}
+
 TEST(OtaManifestParser, AcceptsDisabledManifestWithoutEnablingUpdate) {
   OtaManifestParser parser(kIdentity);
   feedBytes(parser, manifest("false"));
@@ -75,8 +90,8 @@ TEST(OtaManifestParser, RejectsDuplicateMatchingEntries) {
   std::string json = manifest();
   const size_t close = json.rfind("]}");
   ASSERT_NE(close, std::string::npos);
-  const std::string entry = json.substr(json.find('{', json.find("[")) + 1,
-                                        json.rfind('}', close) - json.find('{', json.find("[")));
+  const std::string entry =
+      json.substr(json.find('{', json.find("[")) + 1, json.rfind('}', close) - json.find('{', json.find("[")));
   json.insert(close, "," + entry);
   OtaManifestParser parser(kIdentity);
   feedBytes(parser, json);
@@ -85,8 +100,12 @@ TEST(OtaManifestParser, RejectsDuplicateMatchingEntries) {
 
 TEST(OtaManifestParser, RejectsMismatchedIdentityAndLayout) {
   const std::pair<const char*, const char*> replacements[] = {
-      {"eegoread-a4", "eegoread-a4-lite"}, {"eego_a4", "x4pro"},      {"ESP32-S3", "ESP32-C3"},
-      {"65536", "131072"},                 {"6553600", "6553601"},   {kTable, kOtherTable},
+      {"eegoread-a4", "eegoread-a4-lite"},
+      {"eego_a4", "x4pro"},
+      {"ESP32-S3", "ESP32-C3"},
+      {"65536", "131072"},
+      {"6553600", "6553601"},
+      {kTable, kOtherTable},
       {kSelector, kOtherSelector},
   };
   for (const auto& [from, to] : replacements) {
@@ -119,13 +138,15 @@ TEST(OtaManifestParser, RejectsMissingDigestAndInvalidDigest) {
 }
 
 TEST(OtaManifestParser, RejectsUnsafeBinaryName) {
-  std::string json = manifest();
   const std::string name = "pocketink-v0.1.0-eegoread-a4.bin";
-  const size_t at = json.find(name);
-  json.replace(at, name.size(), "../private.bin");
-  OtaManifestParser parser(kIdentity);
-  feedBytes(parser, json);
-  EXPECT_FALSE(parser.valid());
+  for (const char* bad : {"../private.bin", "pocketink-v.bin", "lemurink-v.bin"}) {
+    std::string json = manifest();
+    const size_t at = json.find(name);
+    json.replace(at, name.size(), bad);
+    OtaManifestParser parser(kIdentity);
+    feedBytes(parser, json);
+    EXPECT_FALSE(parser.valid()) << bad;
+  }
 }
 
 TEST(OtaManifestParser, RejectsZeroSize) {

@@ -1,4 +1,4 @@
-name: Release PocketInk
+name: Release LemurInk
 on:
   push:
     tags: ['v*']
@@ -42,4 +42,4 @@ jobs:
         run: |
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" --title "PocketInk $GITHUB_REF_NAME" --notes-file assets/CHANGELOG.md assets/*
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" --title "LemurInk $GITHUB_REF_NAME" --notes-file assets/CHANGELOG.md assets/*

@@ -9,9 +9,7 @@ bool keyEquals(const char* key, size_t len, const char* expected) {
   return strlen(expected) == len && memcmp(key, expected, len) == 0;
 }
 
-bool valueEquals(const char* value, const char* expected) {
-  return strcmp(value, expected) == 0;
-}
+bool valueEquals(const char* value, const char* expected) { return strcmp(value, expected) == 0; }
 
 }  // namespace
 
@@ -80,10 +78,14 @@ bool OtaManifestParser::validSha256(const char* value) {
 }
 
 bool OtaManifestParser::validBinary(const char* value) {
-  constexpr char prefix[] = "pocketink-v";
+  constexpr char prefix[] = "lemurink-v";
+  constexpr char legacyPrefix[] = "pocketink-v";
   constexpr char suffix[] = ".bin";
   const size_t len = strlen(value);
-  if (len <= sizeof(prefix) - 1 + sizeof(suffix) - 1 || strncmp(value, prefix, sizeof(prefix) - 1) != 0 ||
+  const bool legacy = strncmp(value, legacyPrefix, sizeof(legacyPrefix) - 1) == 0;
+  const bool validPrefix = legacy || strncmp(value, prefix, sizeof(prefix) - 1) == 0;
+  const size_t prefixLength = legacy ? sizeof(legacyPrefix) - 1 : sizeof(prefix) - 1;
+  if (len <= prefixLength + sizeof(suffix) - 1 || !validPrefix ||
       strcmp(value + len - (sizeof(suffix) - 1), suffix) != 0) {
     return false;
   }
