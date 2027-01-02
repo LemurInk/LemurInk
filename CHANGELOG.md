@@ -1,5 +1,14 @@
 # LemurInk changes
 
+## v0.1.3 — 2027-01-02
+
+- Moved manual A4 update checking and installation to **Settings → Firmware**. A missing update manifest now reports no updates instead of a failure.
+- Kept the PocketInk-named OTA alias so v0.1.1 readers can discover v0.1.3 and later releases.
+- Made Literata the default and only built-in A4 book font, removing the duplicate built-in Noto Sans data. Other targets retain Noto Sans. Existing A4 installations using built-in Noto Sans switch to Literata on upgrade.
+- Switched the A4 sleep-screen day numeral to the antialiased Literata face.
+- Added a curated static font catalog at `https://lemur.ink/fonts.json` with direct `.cpfont` downloads on the website and the existing checked on-device installer.
+- Physical acceptance of this candidate remains a release follow-up.
+
 ## v0.1.2 — 2027-01-02
 
 - Renamed GitHub releases and application artifacts to LemurInk. The v0.1.2 OTA manifest uses an identical PocketInk-named alias so v0.1.1 readers can update; the new OTA client accepts both prefixes for later releases.

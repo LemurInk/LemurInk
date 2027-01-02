@@ -139,8 +139,9 @@ def index(root, private_trial=False):
         entries.append(m)
         if private_entry or public_entry:
             ota_entry = m
-            if tag == "v0.1.2" and d["key"] == "eego":
-                # v0.1.1 accepts only pocketink-v; v0.1.2 accepts both prefixes.
+            if d["key"] == "eego" and tuple(map(int, match[1].split("."))) >= (0, 1, 2):
+                # v0.1.1 accepts only pocketink-v; keep the alias so its
+                # latest-release updates remain usable. v0.1.2+ accepts both.
                 legacy = f"pocketink-{tag}-{d['id']}.bin"
                 (root / legacy).write_bytes(data)
                 ota_entry = dict(m, binary=legacy)
