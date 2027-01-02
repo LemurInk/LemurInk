@@ -69,7 +69,7 @@ class PocketTests(unittest.TestCase):
             ota = json.loads((root / "ota.json").read_text())
             self.assertTrue(ota["enabled"])
             self.assertEqual([m["device"] for m in ota["releases"]], [d["id"]])
-            (root / manifest["manifest"]).write_text(json.dumps(dict(manifest, version="0.1.4")))
+            (root / manifest["manifest"]).write_text(json.dumps(dict(manifest, version="0.1.5")))
             with self.assertRaisesRegex(ValueError, "Unapproved release"):
                 fw.index(root)
             self.assertFalse(fw.approved(d, "v0.1.3-beta.1"))
@@ -77,8 +77,8 @@ class PocketTests(unittest.TestCase):
     def test_public_ota_is_scoped_to_stable_a4_release(self):
         d = pocket.DEVICES["eego"]
         data = b"public release image"
-        name = "lemurink-v0.1.3-eegoread-a4"
-        manifest = dict(device=d["id"], board=d["board"], chip=d["chip"], version="0.1.3", channel="stable",
+        name = "lemurink-v0.1.4-eegoread-a4"
+        manifest = dict(device=d["id"], board=d["board"], chip=d["chip"], version="0.1.4", channel="stable",
                         binary=name + ".bin", manifest=name + ".json", size=len(data), sha256=fw.sha(data),
                         layout=dict(offset=fw.APP, capacity=fw.LIMIT, table=fw.TABLE, selector=fw.SELECTOR,
                                     boot="0" * 64))
@@ -91,11 +91,12 @@ class PocketTests(unittest.TestCase):
             ota = json.loads((root / "ota.json").read_text())
             self.assertTrue(ota["enabled"])
             self.assertEqual([m["device"] for m in ota["releases"]], [d["id"]])
-            self.assertEqual(ota["releases"][0]["binary"], "pocketink-v0.1.3-eegoread-a4.bin")
+            self.assertEqual(ota["releases"][0]["binary"], "pocketink-v0.1.4-eegoread-a4.bin")
             self.assertEqual((root / ota["releases"][0]["binary"]).read_bytes(), data)
             catalog = json.loads((root / "catalog.json").read_text())
             self.assertEqual(catalog[0]["binary"], manifest["binary"])
-        self.assertTrue(fw.approved(d, "v0.1.3"))
+        self.assertTrue(fw.approved(d, "v0.1.4"))
+        self.assertFalse(fw.approved(d, "v0.1.3"))
         self.assertFalse(fw.approved(d, "v0.1.0"))
         release = Path("platformio.ini").read_text().split("[env:eego_a4-gh_release]", 1)[1].split("[env:", 1)[0]
         self.assertIn("-DPOCKETINK_OTA_ENABLED=1", release)
@@ -106,11 +107,11 @@ class PocketTests(unittest.TestCase):
     def test_factory_asset_is_indexed_and_checked(self):
         d = pocket.DEVICES["eego"]
         data = b"factory release image"
-        name = "lemurink-v0.1.3-eegoread-a4"
+        name = "lemurink-v0.1.4-eegoread-a4"
         header = bytes(fw.APP)
         layout = dict(offset=fw.APP, capacity=fw.LIMIT, table=fw.sha(header[0x8000:0x8c00]),
                       selector=fw.sha(header[0xe000:fw.APP]), boot=fw.sha(header[:0x8000]))
-        manifest = dict(device=d["id"], board=d["board"], chip=d["chip"], version="0.1.3", channel="stable",
+        manifest = dict(device=d["id"], board=d["board"], chip=d["chip"], version="0.1.4", channel="stable",
                         binary=name + ".bin", factory=name + "-factory.bin", manifest=name + ".json",
                         size=len(data), sha256=fw.sha(data), layout=layout)
         with tempfile.TemporaryDirectory() as work:
@@ -129,7 +130,7 @@ class PocketTests(unittest.TestCase):
     def test_enabled_ota_manifest_excludes_other_devices_and_channels(self):
         a4 = dict(pocket.DEVICES["eego"], hardware=True)
         other = dict(pocket.DEVICES["metalio"], hardware=True)
-        specs = [(a4, "0.1.3", "stable", b"a4 stable"), (other, "0.1.3", "stable", b"other stable"),
+        specs = [(a4, "0.1.4", "stable", b"a4 stable"), (other, "0.1.3", "stable", b"other stable"),
                  (a4, "0.1.3-beta.1", "beta", b"a4 beta")]
         with tempfile.TemporaryDirectory() as work, patch.dict(fw.DEVICES, {"eego": a4, "metalio": other}):
             root = Path(work)

@@ -108,7 +108,7 @@ def run(key, name, actions, expected, shots, *, setup=prepare, language="EN", or
                 elif shot == "firmware":
                     assert im.crop((370, 140, 552, 210)).histogram()[0] > 50
                 elif shot in ("root", "focus"):
-                    for y in range(279, 680, 80):
+                    for y in range(251, 652, 80):
                         assert im.crop((60, y, 490, y + 1)).histogram()[0] >= 200
             if name == "routes" and shot == "display" and key == "eego":
                 # Display keeps the same inset status rule as the Settings landing page.
@@ -321,7 +321,7 @@ def settings(key, language):
         if not touch and i:
             actions+=f"{t}:DOWN;"
             t+=300
-        action = f"TAP:180,{240+i*80}" if touch else "ENTER"
+        action = f"TAP:180,{180 if i == 0 else 240+i*80}" if touch else "ENTER"
         actions+=f"{t}:{action};"
         if i == 0:
             actions+=f"{t+400}:SHOT:display.bmp;"

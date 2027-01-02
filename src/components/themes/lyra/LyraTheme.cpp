@@ -517,7 +517,6 @@ int sectionHeader(const GfxRenderer& r, Rect a, const char* title, int titleWidt
   if (r.getTextWidth(font, title) > titleWidth - inset) font = UI_12_FONT_ID;
   r.drawText(font, a.x + inset, y + (50 - r.getLineHeight(font)) / 2,
              r.truncatedText(font, title, titleWidth - inset).c_str());
-  r.fillRect(a.x, a.y + height - 34, 34, 4);
   return a.y + height;
 }
 

@@ -119,6 +119,7 @@ add_subdirectory(plugin_picker_layout)
 add_subdirectory(protected_paths)
 add_subdirectory(ota_version)
 add_subdirectory(ota_manifest_parser)
+add_subdirectory(ota_error_detail)
 add_subdirectory(firmware_board_tag)
 add_subdirectory(edge_light_slide)
 

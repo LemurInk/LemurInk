@@ -2,6 +2,8 @@
 
 Local macOS arm64 verification on 2027-01-02. The historical development artifacts listed below use source commit 38cab7ad plus the reviewed release-metadata change; the other profile artifacts use 7bb430a6. The reviewed v0.1.3 candidate adds Firmware-screen OTA, a Literata-only A4 book font, a smoother sleep numeral and a curated static font catalog with fresh host builds. The owner reports a successful v0.1.0 private HTTPS update and a controlled rollback on the frontlit A4.
 
+The v0.1.4 release candidate adds version-scoped public OTA metadata for A4, specific OTA failure details with retry and Lyra header cleanup. The owner approved this release and public OTA on 2027-01-02. Live public OTA on the physical candidate is not yet verified.
+
 | Reader | Environment | Firmware | SDL | Physical | App bytes | SHA-256 prefix |
 | --- | --- | --- | --- | --- | ---: | --- |
 | EEGOREAD A4 | `eego_a4` | Build verified | Simulator verified | Owner verified OTA and rollback | 5,561,728 | `15024d28ff5b` |
@@ -23,6 +25,6 @@ The lightless A4 profile is the upstream model for the proposed Lite target. Exa
 
 ## Remaining gates
 
-Only the frontlit A4 has owner-reported v0.1.0 OTA and rollback verification and the owner's scoped `v0.1.3` approval. Every other profile remains unverified. The current candidate's full bench checklist is not claimed complete, and the [upstream licensing questions](licenses/README.md) remain disclosed with the release notices. Public OTA is enabled only for the stable frontlit A4 `v0.1.3` entry through the version-scoped `approvedRelease` and `publicOtaRelease` exceptions.
+Only the frontlit A4 has owner-reported v0.1.0 OTA and rollback verification. It also has the owner's scoped `v0.1.4` release and public OTA approval. Every other profile remains unverified, and live public OTA on the v0.1.4 candidate is not yet verified on hardware. The current candidate's full bench checklist is not claimed complete, and the [upstream licensing questions](licenses/README.md) remain disclosed with the release notices. Public OTA is enabled only for the stable frontlit A4 `v0.1.4` entry through the version-scoped `approvedRelease` and `publicOtaRelease` exceptions.
 
-The public GitHub repository contains PocketInk main and develop with hosted Actions. The tag ruleset and `firmware-release` approval environment are configured. PocketInk v0.1.0 was the first GitHub Release; v0.1.3 adds the Firmware-screen update action, Literata-only A4 book font, smoother sleep numeral and static font catalog. Website DNS and Pages deployment remain separate. Use [the release gates](RELEASING.md) and [domain instructions](DOMAIN_SETUP.md) only after approval.
+The public GitHub repository contains PocketInk main and develop with hosted Actions. The tag ruleset and `firmware-release` approval environment are configured. PocketInk v0.1.0 was the first GitHub Release; v0.1.3 added the Firmware-screen update action, Literata-only A4 book font, smoother sleep numeral and static font catalog. v0.1.4 adds OTA error recovery and Lyra header cleanup with public OTA enabled for the scoped A4 entry. The website reads `catalog.json` from the latest GitHub release; DNS and Pages deployment remain separate. Use [the release gates](RELEASING.md) and [domain instructions](DOMAIN_SETUP.md) only after approval.

@@ -1,5 +1,12 @@
 # LemurInk changes
 
+## v0.1.4 — 2027-01-02
+
+- Removed the decorative bar from shared Lyra section headers.
+- Tightened the Lyra Settings landing page header spacing and kept Back and list touch boundaries separate.
+- Made A4 OTA failures identify an unavailable server or invalid update information and added retry without leaving the update screen.
+- Enabled public OTA metadata for the scoped frontlit A4 v0.1.4 release.
+
 ## v0.1.3 — 2027-01-02
 
 - Moved manual A4 update checking and installation to **Settings → Firmware**. A missing update manifest now reports no updates instead of a failure.

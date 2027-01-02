@@ -105,8 +105,8 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
   const auto a = Atelier::content(renderer, true);
   const int bottom = a.y + a.height;
   const int band = Atelier::sectionHeader(renderer, a, tr(STR_SETTINGS_TITLE), a.width);
-  if (mappedInput.hasTouch()) HeaderBackTapTarget::set(a.x - 8, a.y, a.width + 16, band - a.y);
-  const int top = band + 14;
+  const int top = band - (a.height < 580 ? 2 : 14);
+  if (mappedInput.hasTouch()) HeaderBackTapTarget::set(a.x - 8, a.y, a.width + 16, top - a.y - 12);
   screen.setContentMarginFromScreen({int16_t(top), 0, int16_t(renderer.getScreenHeight() - bottom), 0});
   props.labelText = screen.theme().bodyText;
   props.labelText.bold = true;
