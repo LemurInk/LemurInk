@@ -585,21 +585,13 @@ int Section::getTocIndexForPage(const int page) const {
     int index;
   };
   // Bound scratch space to 512 bytes on C3; anchor text stays in the existing caches.
+  // Allocated lazily: spines without anchored TOC entries need no scratch or anchor map.
   constexpr size_t BATCH_SIZE = 64;
-  auto targets = makeUniqueNoThrow<TocAnchor[]>(BATCH_SIZE);
-  if (!targets) {
-    LOG_ERR("SCT", "OOM: TOC anchor lookup");
-    return selected;
-  }
+  std::unique_ptr<TocAnchor[]> targets;
   HalFile anchorFile;
   uint16_t anchorCount = 0;
   std::optional<serialization::BufferedFileReader> anchorReader;
   uint32_t anchorStart = 0;
-  if (openAnchorMap(anchorFile, anchorCount)) {
-    anchorStart = anchorFile.position();
-    // Reuse one 1 KB buffer across batches and interleaved TOC metadata reads.
-    anchorReader.emplace(anchorFile, 1024);
-  }
   std::string cachedAnchor;
   size_t count = 0;
   const auto considerAnchor = [&](const std::string& anchor, const uint16_t anchorPage, const bool fromDisk) {
@@ -630,8 +622,9 @@ int Section::getTocIndexForPage(const int page) const {
     }
     count = 0;
   };
+  const int tocCount = epub->getTocItemsCount();
   const int first = std::max(0, selected);
-  for (int i = first; i < epub->getTocItemsCount(); ++i) {
+  for (int i = first; i < tocCount; ++i) {
     const auto item = epub->getTocItem(i);
     if (item.spineIndex != spineIndex) continue;
     if (item.anchor.empty()) {
@@ -640,6 +633,18 @@ int Section::getTocIndexForPage(const int page) const {
         latestPage = 0;
       }
     } else {
+      if (!targets) {
+        targets = makeUniqueNoThrow<TocAnchor[]>(BATCH_SIZE);
+        if (!targets) {
+          LOG_ERR("SCT", "OOM: TOC anchor lookup");
+          return selected;
+        }
+        if (openAnchorMap(anchorFile, anchorCount)) {
+          anchorStart = anchorFile.position();
+          // Reuse one 1 KB buffer across batches and interleaved TOC metadata reads.
+          anchorReader.emplace(anchorFile, 1024);
+        }
+      }
       targets[count++] = {std::hash<std::string>{}(item.anchor), i};
       if (count == BATCH_SIZE) resolveBatch();
     }

@@ -173,9 +173,10 @@ class EpubReaderActivity final : public ReaderActivity {
   int lastSavedPageCount = -1;
   // The last save was the end-of-book position.
   bool lastSavedAtEnd = false;
-  // Chapter title shown in the status bar, cached per spine item.
-  mutable int statusTitleSpine = -1;
-  mutable std::string statusTitle;
+  // Chapter title for (chapterTitleSpine, chapterTitlePage); lookup reads book.bin and the anchor map.
+  mutable int chapterTitleSpine = -1;
+  mutable int chapterTitlePage = -1;
+  mutable std::string chapterTitleCache;
 
   static constexpr int BUILD_PAGES_PER_CHUNK = 8;
   static constexpr int BACKGROUND_BUILD_PAGES_PER_TICK = 2;
@@ -218,7 +219,7 @@ class EpubReaderActivity final : public ReaderActivity {
   bool saveProgress(int spineIndex, int currentPage, int pageCount);
   void jumpToPercent(int percent);
   void onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction action);
-  int currentTocIndex() const;
+  int currentChapterTocIndex() const;
   // Live section position, or the values cached before a child screen
   // released the section.
   ChapterPosition chapterPosition() const;

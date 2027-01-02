@@ -1,5 +1,11 @@
 # LemurInk changes
 
+## v0.1.5 — 2027-01-02
+
+- Kept the reader status-bar and toolbar chapter titles synced with the current page, including multiple chapter anchors in one EPUB spine item.
+- Enabled wolfSSL SHA-384 so verified HTTPS and OTA manifest downloads work with GitHub's ECDSA-SHA384 certificate chain.
+- Enabled public OTA metadata for the scoped frontlit A4 v0.1.5 release.
+
 ## v0.1.4 — 2027-01-02
 
 - Removed the decorative bar from shared Lyra section headers.

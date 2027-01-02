@@ -1349,14 +1349,6 @@ void EpubReaderActivity::applyProgressChange(const ProgressChangeResult& sync) {
   requestUpdate();
 }
 
-int EpubReaderActivity::currentTocIndex() const {
-  if (!epub) return 0;
-  if (section) return std::max(0, section->getTocIndexForPage(section->currentPage));
-  // Child screens may have released the section; its saved anchor map remains readable.
-  Section cachedSection(epub, currentSpineIndex, renderer);
-  return std::max(0, cachedSection.getTocIndexForPage(nextPageNumber));
-}
-
 std::string EpubReaderActivity::readingSample() {
   RenderLock lock;
   if (!section) return {};
@@ -1464,7 +1456,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       // cached-position rebuild TEXT_SETTINGS uses.
       {
         RenderLock lock;
-        tocIndex = currentTocIndex();
+        tocIndex = std::max(0, currentChapterTocIndex());
         if (section) {
           rememberCurrentContentOffset();
           cachedSpineIndex = currentSpineIndex;
@@ -3071,13 +3063,7 @@ void EpubReaderActivity::renderStatusBar() const {
       textYOffset += UITheme::getInstance().getMetrics().statusBarVerticalMargin;
     }
   } else if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::CHAPTER_TITLE) {
-    // The lookup reads book.bin; a page render draws the bar several times.
-    if (statusTitleSpine != currentSpineIndex && epub) {
-      const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
-      statusTitle = tocIndex != -1 ? epub->getTocItem(tocIndex).title : tr(STR_UNNAMED);
-      statusTitleSpine = currentSpineIndex;
-    }
-    title = epub ? statusTitle : tr(STR_UNNAMED);
+    title = epub ? currentChapterTitle() : tr(STR_UNNAMED);
   } else if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::BOOK_TITLE) {
     title = epub ? epub->getTitle() : "";
   }
@@ -3135,13 +3121,24 @@ bool EpubReaderActivity::usesToolbarMenu() const {
   return SETTINGS.readerMenuStyle == CrossPointSettings::READER_MENU_TOOLBAR;
 }
 
+int EpubReaderActivity::currentChapterTocIndex() const {
+  if (!epub) return -1;
+  if (section) return section->getTocIndexForPage(section->currentPage);
+  // Child screens may have released the section; its saved anchor map remains readable.
+  Section cachedSection(epub, currentSpineIndex, renderer);
+  return cachedSection.getTocIndexForPage(nextPageNumber);
+}
+
 std::string EpubReaderActivity::currentChapterTitle() const {
   if (!epub) return "";
-  const int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
-  if (tocIndex != -1) {
-    return epub->getTocItem(tocIndex).title;
+  const int pageIndex = section ? section->currentPage : nextPageNumber;
+  if (chapterTitleSpine != currentSpineIndex || chapterTitlePage != pageIndex) {
+    const int tocIndex = currentChapterTocIndex();
+    chapterTitleCache = tocIndex >= 0 ? epub->getTocItem(tocIndex).title : tr(STR_UNNAMED);
+    chapterTitleSpine = currentSpineIndex;
+    chapterTitlePage = pageIndex;
   }
-  return tr(STR_UNNAMED);
+  return chapterTitleCache;
 }
 
 std::string EpubReaderActivity::textRowName(int row) const {
@@ -3303,7 +3300,7 @@ void EpubReaderActivity::openOverlay(Overlay target) {
       break;
     case Overlay::Contents: {
       RenderLock lock;
-      panelIndex = currentTocIndex();
+      panelIndex = std::max(0, currentChapterTocIndex());
       // Fresh viewport opening on the current chapter, cursor shown or not.
       toolbarUi->nav().reset(panelIndex);
       toolbarUi->nav().top = panelIndex;
